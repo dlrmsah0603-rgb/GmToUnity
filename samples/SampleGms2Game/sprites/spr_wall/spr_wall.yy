@@ -1,0 +1,20 @@
+{
+  "$GMSprite": "v2",
+  "%Name": "spr_wall",
+  "bboxMode": 0,
+  "bbox_bottom": 31,
+  "bbox_left": 0,
+  "bbox_right": 31,
+  "bbox_top": 0,
+  "collisionKind": 1,
+  "width": 32,
+  "height": 32,
+  "origin": 0,
+  "xorig": 0,
+  "yorig": 0,
+  "frames": [
+    { "$GMSpriteFrame": "v1", "%Name": "wall_0", "name": "wall_0", "resourceType": "GMSpriteFrame", "resourceVersion": "2.0", },
+  ],
+  "resourceType": "GMSprite",
+  "resourceVersion": "2.0",
+}

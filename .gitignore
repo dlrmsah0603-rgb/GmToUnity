@@ -1,0 +1,27 @@
+## .NET build / test / publish artifacts
+bin/
+obj/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+publish/
+artifacts/
+
+## IDE & editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Secrets, environment & logs
+.env
+.env.*
+*.log
+
+## OS generated files
+.DS_Store
+Thumbs.db

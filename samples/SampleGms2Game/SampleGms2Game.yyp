@@ -1,0 +1,20 @@
+// Sample GMS2 2024+ project file with comments and trailing commas
+{
+  "$GMProject": "v1",
+  "%Name": "SampleGms2Game",
+  "resources": [
+    { "id": { "name": "spr_player", "path": "sprites/spr_player/spr_player.yy", }, },
+    { "id": { "name": "spr_wall", "path": "sprites/spr_wall/spr_wall.yy", }, },
+    { "id": { "name": "obj_entity", "path": "objects/obj_entity/obj_entity.yy", }, },
+    { "id": { "name": "obj_player", "path": "objects/obj_player/obj_player.yy", }, },
+    { "id": { "name": "obj_wall", "path": "objects/obj_wall/obj_wall.yy", }, },
+    { "id": { "name": "rm_level1", "path": "rooms/rm_level1/rm_level1.yy", }, },
+    { "id": { "name": "scr_movement", "path": "scripts/scr_movement/scr_movement.yy", }, },
+    { "id": { "name": "snd_jump", "path": "sounds/snd_jump/snd_jump.yy", }, },
+  ],
+  "RoomOrderNodes": [
+    { "roomId": { "name": "rm_level1", "path": "rooms/rm_level1/rm_level1.yy", }, },
+  ],
+  "resourceType": "GMProject",
+  "resourceVersion": "2.0",
+}

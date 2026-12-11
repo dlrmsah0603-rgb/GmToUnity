@@ -1,0 +1,285 @@
+#nullable enable
+using UnityEngine;
+
+namespace GmToUnity.Runtime
+{
+    /// <summary>
+    /// Lightweight MonoBehaviour base class providing GameMaker-style lifecycle hooks,
+    /// alarms, kinematics, and 2D collision helpers for transpiled GML object scripts.
+    /// Compatible with Unity 2022.3 LTS and Unity 6+.
+    /// </summary>
+    public abstract class GmBehaviour : MonoBehaviour
+    {
+        protected SpriteRenderer? SpriteRendererComponent;
+        protected Rigidbody2D? Rigidbody2DComponent;
+        protected Collider2D? Collider2DComponent;
+
+        [Header("GMS2 Object Flags")]
+        public bool solid;
+        public bool persistent;
+
+        [SerializeField]
+        private bool _visible = true;
+
+        public bool visible
+        {
+            get => _visible;
+            set
+            {
+                _visible = value;
+                if (SpriteRendererComponent != null)
+                {
+                    SpriteRendererComponent.enabled = value;
+                }
+            }
+        }
+
+        [Header("GMS2 Motion & Transform")]
+        public float hspeed;
+        public float vspeed;
+        public float speed;
+        public float direction;
+        public float gravity;
+        public float gravity_direction = 270f;
+        public int depth;
+
+        [Header("GMS2 Sprite State")]
+        public float image_index;
+        public float image_speed = 1f;
+        public float image_alpha = 1f;
+
+        /// <summary>
+        /// 12 GMS2 alarms measured in frames (60 FPS baseline). Set alarm[i] >= 0 to arm; -1 is inactive.
+        /// </summary>
+        public float[] alarm { get; } = { -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f };
+
+        public float x
+        {
+            get => transform.position.x;
+            set
+            {
+                var pos = transform.position;
+                transform.position = new Vector3(value, pos.y, pos.z);
+            }
+        }
+
+        public float y
+        {
+            get => transform.position.y;
+            set
+            {
+                var pos = transform.position;
+                transform.position = new Vector3(pos.x, value, pos.z);
+            }
+        }
+
+        public float image_xscale
+        {
+            get => transform.localScale.x;
+            set
+            {
+                var scale = transform.localScale;
+                transform.localScale = new Vector3(value, scale.y, scale.z);
+            }
+        }
+
+        public float image_yscale
+        {
+            get => transform.localScale.y;
+            set
+            {
+                var scale = transform.localScale;
+                transform.localScale = new Vector3(scale.x, value, scale.z);
+            }
+        }
+
+        public float image_angle
+        {
+            get => transform.eulerAngles.z;
+            set
+            {
+                var angles = transform.eulerAngles;
+                transform.eulerAngles = new Vector3(angles.x, angles.y, value);
+            }
+        }
+
+        protected virtual void Awake()
+        {
+            SpriteRendererComponent = GetComponent<SpriteRenderer>();
+            Rigidbody2DComponent = GetComponent<Rigidbody2D>();
+            Collider2DComponent = GetComponent<Collider2D>();
+
+            if (SpriteRendererComponent != null)
+            {
+                SpriteRendererComponent.enabled = _visible;
+            }
+
+            if (persistent)
+            {
+                UnityEngine.Object.DontDestroyOnLoad(gameObject);
+            }
+        }
+
+        protected virtual void Start()
+        {
+            OnCreate();
+        }
+
+        protected virtual void Update()
+        {
+            TickAlarms();
+            OnBeginStep();
+            OnStep();
+            ApplySimpleKinematics();
+            OnEndStep();
+        }
+
+        protected virtual void OnDestroy()
+        {
+            OnDestroyEvent();
+        }
+
+        protected virtual void OnCollisionEnter2D(Collision2D collision)
+        {
+            var other = collision.gameObject.GetComponent<GmBehaviour>();
+            if (other != null)
+            {
+                OnGmCollision(other);
+            }
+        }
+
+        protected virtual void OnTriggerEnter2D(Collider2D otherCollider)
+        {
+            var other = otherCollider.GetComponent<GmBehaviour>();
+            if (other != null)
+            {
+                OnGmCollision(other);
+            }
+        }
+
+        protected virtual void OnCreate() { }
+        protected virtual void OnBeginStep() { }
+        protected virtual void OnStep() { }
+        protected virtual void OnEndStep() { }
+        protected virtual void OnAlarm(int index) { }
+        protected virtual void OnDestroyEvent() { }
+        protected virtual void OnGmCollision(GmBehaviour other) { }
+
+        protected void SetVelocity(Vector2 velocity)
+        {
+            if (Rigidbody2DComponent == null)
+            {
+                return;
+            }
+
+#if UNITY_6000_0_OR_NEWER
+            Rigidbody2DComponent.linearVelocity = velocity;
+#else
+            Rigidbody2DComponent.velocity = velocity;
+#endif
+        }
+
+        protected Vector2 GetVelocity()
+        {
+            if (Rigidbody2DComponent == null)
+            {
+                return Vector2.zero;
+            }
+
+#if UNITY_6000_0_OR_NEWER
+            return Rigidbody2DComponent.linearVelocity;
+#else
+            return Rigidbody2DComponent.velocity;
+#endif
+        }
+
+        protected bool PlaceMeeting<T>(float targetX, float targetY) where T : Component
+        {
+            var size = Collider2DComponent != null
+                ? (Vector2)Collider2DComponent.bounds.size
+                : new Vector2(0.9f, 0.9f);
+
+            var hits = Physics2D.OverlapBoxAll(new Vector2(targetX, targetY), size * 0.95f, image_angle);
+            foreach (var hit in hits)
+            {
+                if (hit != null && hit.gameObject != gameObject && hit.GetComponent<T>() != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        protected T InstanceCreateLayer<T>(float spawnX, float spawnY, string layerName = "Instances") where T : GmBehaviour
+        {
+            var go = new GameObject(typeof(T).Name);
+            go.transform.position = new Vector3(spawnX, spawnY, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingLayerName = layerName;
+            return go.AddComponent<T>();
+        }
+
+        protected T InstanceCreateDepth<T>(float spawnX, float spawnY, int targetDepth) where T : GmBehaviour
+        {
+            var go = new GameObject(typeof(T).Name);
+            go.transform.position = new Vector3(spawnX, spawnY, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = -targetDepth;
+            var instance = go.AddComponent<T>();
+            instance.depth = targetDepth;
+            return instance;
+        }
+
+        protected void InstanceDestroy()
+        {
+            UnityEngine.Object.Destroy(gameObject);
+        }
+
+        protected void DrawSelf()
+        {
+            if (SpriteRendererComponent != null)
+            {
+                var c = SpriteRendererComponent.color;
+                SpriteRendererComponent.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(image_alpha));
+                SpriteRendererComponent.enabled = _visible;
+            }
+        }
+
+        private void TickAlarms()
+        {
+            var frameStep = Time.deltaTime * 60f;
+            for (var i = 0; i < alarm.Length; i++)
+            {
+                if (alarm[i] < 0f)
+                {
+                    continue;
+                }
+
+                alarm[i] -= frameStep;
+                if (alarm[i] <= 0f)
+                {
+                    alarm[i] = -1f;
+                    OnAlarm(i);
+                }
+            }
+        }
+
+        private void ApplySimpleKinematics()
+        {
+            if (gravity != 0f)
+            {
+                var rad = gravity_direction * Mathf.Deg2Rad;
+                var step = Time.deltaTime * 60f;
+                hspeed += Mathf.Cos(rad) * gravity * step;
+                vspeed += Mathf.Sin(rad) * gravity * step;
+            }
+
+            if (hspeed != 0f || vspeed != 0f)
+            {
+                var step = Time.deltaTime * 60f;
+                transform.position += new Vector3(hspeed * step, vspeed * step, 0f);
+            }
+        }
+    }
+}

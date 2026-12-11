@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GmToUnity.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmBehaviour.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmBehaviour.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmRuntime.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmRuntime.cs" />
+  </ItemGroup>
+
+</Project>

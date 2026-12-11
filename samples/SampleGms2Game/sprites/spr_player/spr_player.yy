@@ -1,0 +1,26 @@
+{
+  "$GMSprite": "v2",
+  "%Name": "spr_player",
+  "bboxMode": 0,
+  "bbox_bottom": 31,
+  "bbox_left": 2,
+  "bbox_right": 29,
+  "bbox_top": 0,
+  "collisionKind": 1,
+  "width": 32,
+  "height": 32,
+  "origin": 4,
+  "frames": [
+    { "$GMSpriteFrame": "v1", "%Name": "frame_0", "name": "frame_0", "resourceType": "GMSpriteFrame", "resourceVersion": "2.0", },
+    { "$GMSpriteFrame": "v1", "%Name": "frame_1", "name": "frame_1", "resourceType": "GMSpriteFrame", "resourceVersion": "2.0", },
+  ],
+  "sequence": {
+    "length": 2.0,
+    "playbackSpeed": 12.0,
+    "playbackSpeedType": 0,
+    "xorigin": 16,
+    "yorigin": 16,
+  },
+  "resourceType": "GMSprite",
+  "resourceVersion": "2.0",
+}

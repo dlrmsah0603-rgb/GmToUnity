@@ -1,0 +1,439 @@
+using GmToUnity.Core.Models.IR;
+using GmToUnity.Core.Validation;
+
+namespace GmToUnity.Core.Transpiling;
+
+public sealed record TranspileAttemptRecord(
+    int AttemptNumber,
+    string CSharpCode,
+    ValidationResult Validation,
+    string? TranspilerError = null);
+
+public sealed record PipelineTranspileResult(
+    string ResourceName,
+    string UnityClassName,
+    bool Success,
+    string CSharpCode,
+    IReadOnlyList<string> RequiredComponents,
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<TranspileAttemptRecord> Attempts);
+
+public sealed record TranspileProgressEvent(
+    string ResourceName,
+    int CurrentIndex,
+    int TotalCount,
+    string Stage,
+    string Message);
+
+/// <summary>
+/// Orchestrates GML -> C# transpilation with Roslyn static verification and automatic self-healing repair retries.
+/// </summary>
+public sealed class SelfHealingTranspilationPipeline
+{
+    private readonly ILlmTranspiler _transpiler;
+    private readonly ICSharpValidator _validator;
+
+    public SelfHealingTranspilationPipeline(ILlmTranspiler transpiler, ICSharpValidator validator)
+    {
+        _transpiler = transpiler ?? throw new ArgumentNullException(nameof(transpiler));
+        _validator = validator ?? throw new ArgumentNullException(nameof(validator));
+    }
+
+    public Task<PipelineTranspileResult> TranspileScriptAsync(
+        ScriptIr script,
+        ProjectIr project,
+        IReadOnlyList<SourceFileInput>? companionSources = null,
+        int maxRepairAttempts = 3,
+        IProgress<TranspileProgressEvent>? progress = null,
+        CancellationToken ct = default)
+    {
+        var events = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Path.GetFileName(script.RelativeGmlPath)] = script.GmlCode
+        };
+
+        var request = new TranspileRequest(
+            ResourceName: script.Name,
+            UnityClassName: script.UnityClassName,
+            ParentClassName: null,
+            EventsGml: events,
+            ContextSummary: GmlPromptBuilder.BuildProjectContextSummary(project),
+            IsScript: true);
+
+        var mergedCompanions = BuildCompanionSources(project, script.Name, companionSources);
+
+        return RunWithSelfHealingAsync(
+            request,
+            $"{script.UnityClassName}.cs",
+            mergedCompanions,
+            maxRepairAttempts,
+            progress,
+            currentIndex: 1,
+            totalCount: 1,
+            onSuccess: code => script.GeneratedCSharpCode = code,
+            ct);
+    }
+
+    public Task<PipelineTranspileResult> TranspileObjectAsync(
+        ObjectIr obj,
+        ProjectIr project,
+        IReadOnlyList<SourceFileInput>? companionSources = null,
+        int maxRepairAttempts = 3,
+        IProgress<TranspileProgressEvent>? progress = null,
+        CancellationToken ct = default)
+    {
+        var events = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var ev in obj.Events)
+        {
+            var key = $"{ev.DisplayName} ({ev.GmlFileName})";
+            events[key] = ev.GmlCode;
+        }
+
+        string? parentClassName = null;
+        if (!string.IsNullOrWhiteSpace(obj.ParentObjectName))
+        {
+            var parentObj = project.Objects.FirstOrDefault(
+                o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
+            parentClassName = parentObj?.UnityClassName
+                ?? CoordinateConverter.ToPascalCaseIdentifier(obj.ParentObjectName);
+        }
+
+        var request = new TranspileRequest(
+            ResourceName: obj.Name,
+            UnityClassName: obj.UnityClassName,
+            ParentClassName: parentClassName,
+            EventsGml: events,
+            ContextSummary: GmlPromptBuilder.BuildProjectContextSummary(project),
+            IsScript: false);
+
+        var mergedCompanions = BuildCompanionSources(project, obj.Name, companionSources);
+
+        return RunWithSelfHealingAsync(
+            request,
+            $"{obj.UnityClassName}.cs",
+            mergedCompanions,
+            maxRepairAttempts,
+            progress,
+            currentIndex: 1,
+            totalCount: 1,
+            onSuccess: code => obj.GeneratedCSharpCode = code,
+            ct);
+    }
+
+    public async Task<IReadOnlyList<PipelineTranspileResult>> TranspileProjectAsync(
+        ProjectIr project,
+        int maxRepairAttempts = 3,
+        IProgress<TranspileProgressEvent>? progress = null,
+        CancellationToken ct = default)
+    {
+        var results = new List<PipelineTranspileResult>();
+        var companionSources = new List<SourceFileInput>();
+        var orderedObjects = OrderObjectsTopologically(project.Objects);
+        var total = project.Scripts.Count + orderedObjects.Count;
+        var index = 0;
+
+        foreach (var script in project.Scripts)
+        {
+            ct.ThrowIfCancellationRequested();
+            index++;
+            var events = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [Path.GetFileName(script.RelativeGmlPath)] = script.GmlCode
+            };
+            var req = new TranspileRequest(
+                script.Name,
+                script.UnityClassName,
+                null,
+                events,
+                GmlPromptBuilder.BuildProjectContextSummary(project),
+                IsScript: true);
+
+            var scriptCompanions = BuildCompanionSources(project, script.Name, companionSources);
+            var result = await RunWithSelfHealingAsync(
+                req,
+                $"{script.UnityClassName}.cs",
+                scriptCompanions,
+                maxRepairAttempts,
+                progress,
+                index,
+                total,
+                code => script.GeneratedCSharpCode = code,
+                ct);
+
+            results.Add(result);
+            if (result.Success && !string.IsNullOrWhiteSpace(result.CSharpCode))
+            {
+                companionSources.Add(new SourceFileInput($"{script.UnityClassName}.cs", result.CSharpCode));
+            }
+        }
+
+        foreach (var obj in orderedObjects)
+        {
+            ct.ThrowIfCancellationRequested();
+            index++;
+
+            var events = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var ev in obj.Events)
+            {
+                events[$"{ev.DisplayName} ({ev.GmlFileName})"] = ev.GmlCode;
+            }
+
+            string? parentClassName = null;
+            if (!string.IsNullOrWhiteSpace(obj.ParentObjectName))
+            {
+                var parentObj = project.Objects.FirstOrDefault(
+                    o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
+                parentClassName = parentObj?.UnityClassName
+                    ?? CoordinateConverter.ToPascalCaseIdentifier(obj.ParentObjectName);
+            }
+
+            var req = new TranspileRequest(
+                obj.Name,
+                obj.UnityClassName,
+                parentClassName,
+                events,
+                GmlPromptBuilder.BuildProjectContextSummary(project),
+                IsScript: false);
+
+            var stepCompanions = BuildCompanionSources(project, obj.Name, companionSources);
+            var result = await RunWithSelfHealingAsync(
+                req,
+                $"{obj.UnityClassName}.cs",
+                stepCompanions,
+                maxRepairAttempts,
+                progress,
+                index,
+                total,
+                code => obj.GeneratedCSharpCode = code,
+                ct);
+
+            results.Add(result);
+            if (result.Success && !string.IsNullOrWhiteSpace(result.CSharpCode))
+            {
+                companionSources.Add(new SourceFileInput($"{obj.UnityClassName}.cs", result.CSharpCode));
+            }
+        }
+
+        return results;
+    }
+
+    public static IReadOnlyList<ObjectIr> OrderObjectsTopologically(IReadOnlyList<ObjectIr> objects)
+    {
+        var byName = objects.ToDictionary(o => o.Name, StringComparer.OrdinalIgnoreCase);
+        var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // 0=unvisited, 1=visiting, 2=done
+        var ordered = new List<ObjectIr>(objects.Count);
+
+        void Visit(ObjectIr obj)
+        {
+            var currentState = state.GetValueOrDefault(obj.Name);
+            if (currentState == 2)
+            {
+                return;
+            }
+
+            if (currentState == 1)
+            {
+                // Cycle guard: break cleanly without infinite recursion
+                return;
+            }
+
+            state[obj.Name] = 1;
+            if (!string.IsNullOrWhiteSpace(obj.ParentObjectName) &&
+                byName.TryGetValue(obj.ParentObjectName, out var parent))
+            {
+                Visit(parent);
+            }
+
+            state[obj.Name] = 2;
+            ordered.Add(obj);
+        }
+
+        foreach (var obj in objects.OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            Visit(obj);
+        }
+
+        return ordered;
+    }
+
+    public static IReadOnlyList<SourceFileInput> BuildCompanionSources(
+        ProjectIr project,
+        string excludeResourceName,
+        IReadOnlyList<SourceFileInput>? explicitCompanions = null)
+    {
+        var merged = new Dictionary<string, SourceFileInput>(StringComparer.OrdinalIgnoreCase);
+
+        if (explicitCompanions is not null)
+        {
+            foreach (var src in explicitCompanions)
+            {
+                if (!string.IsNullOrWhiteSpace(src.Code))
+                {
+                    merged[src.FileName] = src;
+                }
+            }
+        }
+
+        foreach (var script in project.Scripts)
+        {
+            if (script.Name.Equals(excludeResourceName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var fileName = $"{script.UnityClassName}.cs";
+            if (!merged.ContainsKey(fileName) && !string.IsNullOrWhiteSpace(script.GeneratedCSharpCode))
+            {
+                merged[fileName] = new SourceFileInput(fileName, script.GeneratedCSharpCode);
+            }
+        }
+
+        foreach (var otherObj in project.Objects)
+        {
+            if (otherObj.Name.Equals(excludeResourceName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var fileName = $"{otherObj.UnityClassName}.cs";
+            if (merged.ContainsKey(fileName))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(otherObj.GeneratedCSharpCode))
+            {
+                merged[fileName] = new SourceFileInput(fileName, otherObj.GeneratedCSharpCode);
+                continue;
+            }
+
+            var parentClass = string.IsNullOrWhiteSpace(otherObj.ParentObjectName)
+                ? "GmBehaviour"
+                : (project.Objects.FirstOrDefault(
+                       o => o.Name.Equals(otherObj.ParentObjectName, StringComparison.OrdinalIgnoreCase))?.UnityClassName
+                   ?? CoordinateConverter.ToPascalCaseIdentifier(otherObj.ParentObjectName));
+
+            var stubCode = $$"""
+                using GmToUnity.Runtime;
+
+                namespace GmToUnity.Generated
+                {
+                    public class {{otherObj.UnityClassName}} : {{parentClass}} { }
+                }
+                """;
+            merged[fileName] = new SourceFileInput(fileName, stubCode);
+        }
+
+        return merged.Values.ToList();
+    }
+
+    private async Task<PipelineTranspileResult> RunWithSelfHealingAsync(
+        TranspileRequest baseRequest,
+        string fileName,
+        IReadOnlyList<SourceFileInput>? companionSources,
+        int maxRepairAttempts,
+        IProgress<TranspileProgressEvent>? progress,
+        int currentIndex,
+        int totalCount,
+        Action<string> onSuccess,
+        CancellationToken ct)
+    {
+        var totalAttemptsAllowed = Math.Max(0, maxRepairAttempts) + 1;
+        var attempts = new List<TranspileAttemptRecord>();
+        var systemPrompt = GmlPromptBuilder.BuildSystemPrompt();
+        var userPrompt = GmlPromptBuilder.BuildUserPrompt(baseRequest);
+
+        string latestCode = string.Empty;
+        IReadOnlyList<string> latestComponents = [];
+        IReadOnlyList<string> latestNotes = [];
+
+        for (var attempt = 1; attempt <= totalAttemptsAllowed; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var stage = attempt == 1 ? "Transpiling" : $"Self-Healing ({attempt - 1}/{maxRepairAttempts})";
+            progress?.Report(new TranspileProgressEvent(
+                baseRequest.ResourceName,
+                currentIndex,
+                totalCount,
+                stage,
+                $"[{currentIndex}/{totalCount}] {baseRequest.ResourceName}: {stage} via {_transpiler.ProviderName}..."));
+
+            var request = baseRequest with
+            {
+                SystemPrompt = systemPrompt,
+                UserPrompt = userPrompt
+            };
+
+            var llmResult = await _transpiler.TranspileAsync(request, ct);
+            if (!llmResult.Success)
+            {
+                var failedValidation = new ValidationResult(
+                    false,
+                    [new ValidationDiagnostic("LLM001", "Error", llmResult.ErrorMessage ?? "LLM call failed.", 1, 1)]);
+                attempts.Add(new TranspileAttemptRecord(attempt, string.Empty, failedValidation, llmResult.ErrorMessage));
+                progress?.Report(new TranspileProgressEvent(
+                    baseRequest.ResourceName,
+                    currentIndex,
+                    totalCount,
+                    "Error",
+                    $"[{currentIndex}/{totalCount}] {baseRequest.ResourceName}: LLM error - {llmResult.ErrorMessage}"));
+                break;
+            }
+
+            latestCode = llmResult.CSharpCode;
+            latestComponents = llmResult.RequiredComponents ?? [];
+            latestNotes = llmResult.Notes ?? [];
+
+            var validation = _validator.Validate(latestCode, fileName, companionSources);
+            attempts.Add(new TranspileAttemptRecord(attempt, latestCode, validation));
+
+            if (validation.IsValid)
+            {
+                onSuccess(latestCode);
+                progress?.Report(new TranspileProgressEvent(
+                    baseRequest.ResourceName,
+                    currentIndex,
+                    totalCount,
+                    "Passed",
+                    $"[{currentIndex}/{totalCount}] {baseRequest.ResourceName} -> {baseRequest.UnityClassName} passed Roslyn verification (attempt {attempt})."));
+
+                return new PipelineTranspileResult(
+                    baseRequest.ResourceName,
+                    baseRequest.UnityClassName,
+                    true,
+                    latestCode,
+                    latestComponents,
+                    latestNotes,
+                    attempts);
+            }
+
+            progress?.Report(new TranspileProgressEvent(
+                baseRequest.ResourceName,
+                currentIndex,
+                totalCount,
+                "RoslynFailed",
+                $"[{currentIndex}/{totalCount}] {baseRequest.ResourceName}: Roslyn reported {validation.Diagnostics.Count} error(s) on attempt {attempt}."));
+
+            if (attempt < totalAttemptsAllowed)
+            {
+                userPrompt = GmlPromptBuilder.BuildRepairPrompt(baseRequest, latestCode, validation.Diagnostics);
+            }
+        }
+
+        // Preserve latest generated C# even on exhaustion so the user can inspect/fix it in UI
+        if (!string.IsNullOrWhiteSpace(latestCode))
+        {
+            onSuccess(latestCode);
+        }
+
+        return new PipelineTranspileResult(
+            baseRequest.ResourceName,
+            baseRequest.UnityClassName,
+            false,
+            latestCode,
+            latestComponents,
+            latestNotes,
+            attempts);
+    }
+}
