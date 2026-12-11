@@ -1,4 +1,5 @@
 using System.Globalization;
+using GmToUnity.Core.Exporting;
 using GmToUnity.Core.Models.IR;
 using GmToUnity.Core.Parsing;
 using GmToUnity.Core.Transpiling;
@@ -19,10 +20,12 @@ internal static class Program
         string? yypPath = null;
         string? outputPath = null;
         string? scriptsOutDir = null;
+        string? exportUnityDir = null;
         string? unityManagedDir = null;
         float ppu = 32f;
 
         bool runTranspile = false;
+        bool includeStubs = true;
         string providerArg = "gemini";
         string? endpointArg = null;
         string? modelArg = null;
@@ -81,6 +84,14 @@ internal static class Program
             else if (arg.Equals("--unity-managed", StringComparison.OrdinalIgnoreCase))
             {
                 if (!TryReadArgValue(args, ref i, "--unity-managed", out unityManagedDir)) return 1;
+            }
+            else if (arg.Equals("--export-unity", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadArgValue(args, ref i, "--export-unity", out exportUnityDir)) return 1;
+            }
+            else if (arg.Equals("--no-stubs", StringComparison.OrdinalIgnoreCase))
+            {
+                includeStubs = false;
             }
             else if (yypPath is null && !arg.StartsWith('-'))
             {
@@ -172,6 +183,26 @@ internal static class Program
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(exportUnityDir))
+            {
+                var exporter = new UnityPackageExporter();
+                var exportResult = exporter.Export(projectIr, exportUnityDir, new UnityExportOptions
+                {
+                    IncludeStubScriptsForUntranspiled = includeStubs
+                });
+
+                Console.WriteLine();
+                Console.WriteLine($"Exported Unity Package: {exportResult.OutputDirectory}");
+                Console.WriteLine($"  project_ir.json: {exportResult.ProjectIrJsonPath}");
+                Console.WriteLine($"  Sprites copied:  {exportResult.SpritesCopied}");
+                Console.WriteLine($"  Scripts written: {exportResult.ScriptsWritten} (stubs: {exportResult.StubScriptsGenerated})");
+                Console.WriteLine($"  Bridge files:    {exportResult.RuntimeFilesWritten} Runtime, {exportResult.EditorFilesWritten} Editor");
+                foreach (var warn in exportResult.Warnings)
+                {
+                    Console.WriteLine($"  [WARN] {warn}");
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(outputPath))
             {
                 ProjectIrSerializer.WriteToFile(projectIr, outputPath);
@@ -249,5 +280,7 @@ internal static class Program
         Console.WriteLine("  --max-retries <n>        Max Roslyn self-healing retries (default: 3)");
         Console.WriteLine("  --scripts-out <dir>      Write transpiled .cs files to directory");
         Console.WriteLine("  --unity-managed <dir>    Optional Unity Editor Managed DLL folder for Roslyn");
+        Console.WriteLine("  --export-unity <dir>     Export Unity import bundle (IR, Sprites, Scripts, Runtime, Editor)");
+        Console.WriteLine("  --no-stubs               Skip placeholder C# stubs for untranspiled objects/scripts");
     }
 }

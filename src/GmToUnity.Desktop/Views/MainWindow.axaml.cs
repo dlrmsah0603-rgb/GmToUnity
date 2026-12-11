@@ -68,4 +68,24 @@ public partial class MainWindow : Window
             vm.ExportIrJson(localPath);
         }
     }
+
+    private async void OnExportUnityPackageClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || vm.CurrentProject is null)
+        {
+            return;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Select Unity Export Destination Folder (e.g. Assets/GmImported)",
+            AllowMultiple = false
+        });
+
+        var localPath = folders.FirstOrDefault()?.TryGetLocalPath();
+        if (!string.IsNullOrWhiteSpace(localPath))
+        {
+            vm.ExportUnityPackage(localPath);
+        }
+    }
 }

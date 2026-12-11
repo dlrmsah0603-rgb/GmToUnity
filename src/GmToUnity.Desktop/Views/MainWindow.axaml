@@ -14,7 +14,7 @@
 
     <!-- Top Toolbar -->
     <Border Grid.Row="0" Background="#1F242D" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
         <Button Grid.Column="0"
                 Content="Open .yyp..."
                 Click="OnOpenYypClick"
@@ -42,9 +42,16 @@
                 Click="OnExportIrClick"
                 IsEnabled="{Binding HasProject}"
                 Padding="10,6"
+                Margin="0,0,8,0" />
+
+        <Button Grid.Column="4"
+                Content="Export Unity Pkg..."
+                Click="OnExportUnityPackageClick"
+                IsEnabled="{Binding HasProject}"
+                Padding="10,6"
                 Margin="0,0,10,0" />
 
-        <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,10,0">
+        <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
           <TextBlock Text="{Binding ProjectName}"
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis" />
@@ -54,33 +61,33 @@
                      TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Button Grid.Column="5"
+        <Button Grid.Column="6"
                 Content="Validate C#"
                 Command="{Binding ValidateCurrentCSharpCommand}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
-        <Button Grid.Column="6"
+        <Button Grid.Column="7"
                 Content="Transpile Selected"
                 Command="{Binding TranspileSelectedCommand}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
-        <Button Grid.Column="7"
+        <Button Grid.Column="8"
                 Content="Transpile All"
                 Command="{Binding TranspileAllCommand}"
                 IsVisible="{Binding !IsTranspiling}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
-        <Button Grid.Column="7"
+        <Button Grid.Column="8"
                 Content="Cancel"
                 Command="{Binding CancelTranspileCommand}"
                 IsVisible="{Binding IsTranspiling}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
-        <Button Grid.Column="8"
+        <Button Grid.Column="9"
                 Content="LLM Settings"
                 Command="{Binding ToggleSettingsCommand}"
                 Padding="10,6" />

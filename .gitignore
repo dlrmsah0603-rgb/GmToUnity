@@ -8,6 +8,11 @@ TestResults/
 publish/
 artifacts/
 
+## Local export & generated Unity bundles
+out/
+GmImported/
+UnityExport/
+
 ## IDE & editor files
 .vs/
 .vscode/

@@ -16,6 +16,10 @@
                       LogicalName="GmToUnity.Core.Runtime.GmBehaviour.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmRuntime.cs"
                       LogicalName="GmToUnity.Core.Runtime.GmRuntime.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Editor\GmToUnityIrModels.cs"
+                      LogicalName="GmToUnity.Core.Editor.GmToUnityIrModels.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Editor\GmToUnityImporter.cs"
+                      LogicalName="GmToUnity.Core.Editor.GmToUnityImporter.cs" />
   </ItemGroup>
 
 </Project>

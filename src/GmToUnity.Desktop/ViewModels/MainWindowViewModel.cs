@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GmToUnity.Core.Exporting;
 using GmToUnity.Core.Models.IR;
 using GmToUnity.Core.Parsing;
 using GmToUnity.Core.Transpiling;
@@ -362,6 +363,33 @@ public partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage = $"Export failed: {ex.Message}";
             AddLog($"[ERROR] Export failed: {ex.Message}");
+        }
+    }
+
+    public void ExportUnityPackage(string outputDirectory)
+    {
+        if (_currentProject is null)
+        {
+            StatusMessage = "No project loaded to export.";
+            return;
+        }
+
+        try
+        {
+            var exporter = new UnityPackageExporter();
+            var result = exporter.Export(_currentProject, outputDirectory);
+            StatusMessage = $"Exported Unity package ({result.SpritesCopied} sprites, {result.ScriptsWritten} scripts) -> {Path.GetFileName(result.OutputDirectory)}";
+            AddLog($"Exported Unity Package -> {result.OutputDirectory}");
+            AddLog($"  Sprites copied: {result.SpritesCopied}, Scripts written: {result.ScriptsWritten} (stubs: {result.StubScriptsGenerated}), Bridge: {result.RuntimeFilesWritten} Runtime + {result.EditorFilesWritten} Editor");
+            foreach (var warning in result.Warnings)
+            {
+                AddLog($"[WARN] {warning}");
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Unity export failed: {ex.Message}";
+            AddLog($"[ERROR] Unity export failed: {ex.Message}");
         }
     }
 
