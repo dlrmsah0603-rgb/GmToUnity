@@ -90,6 +90,11 @@ public static class DependencyGraphBuilder
             foreach (var layer in room.Layers)
             {
                 AddEdge("Room", room.Name, "Sprite", layer.BackgroundSpriteName, "UsesBackgroundSprite");
+                AddEdge("Room", room.Name, "Tileset", layer.TileMap?.TilesetName, "UsesTileset");
+                foreach (var asset in layer.Assets)
+                {
+                    AddEdge("Room", room.Name, "Sprite", asset.SpriteName, "UsesAssetSprite");
+                }
                 foreach (var inst in layer.Instances)
                 {
                     AddEdge("Room", room.Name, "Object", inst.ObjectName, "ContainsInstance");

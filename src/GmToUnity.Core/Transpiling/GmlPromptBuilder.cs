@@ -31,11 +31,18 @@ public static class GmlPromptBuilder
            - Map `event_inherited()` to `base.OnCreate()`, `base.OnStep()`, etc., matching the current event.
         4. For GMS2 Scripts (global functions):
            - Declare `public static class <UnityClassName>` containing `public static` methods converted from the GML functions.
-        5. Available `GmBehaviour` & `GmRuntime` APIs:
+        5. For Room Creation Code bootstrappers (when Base ClassName is `MonoBehaviour`):
+           - Declare `public class <UnityClassName> : MonoBehaviour` and run initialization logic inside `private void Start()`.
+        6. Available `GmBehaviour` & `GmRuntime` APIs:
+           - `GmBehaviour` lifecycle overrides (`protected virtual`): `OnCreate()`, `OnBeginStep()`, `OnStep()`, `OnEndStep()`, `OnAlarm(int index)`, `OnDestroyEvent()`, `OnGmCollision(GmBehaviour other)`, `DrawSelf()`.
            - `GmBehaviour` fields/properties: `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`, `gravity_direction`, `image_xscale`, `image_yscale`, `image_angle`, `image_alpha`, `image_index`, `image_speed`, `visible`, `solid`, `persistent`, `depth`, `alarm[0..11]`.
-           - `GmBehaviour` methods: `PlaceMeeting<T>(float x, float y)`, `InstanceCreateLayer<T>(float x, float y, string layer = "Instances")`, `InstanceCreateDepth<T>(float x, float y, int depth)`, `InstanceDestroy()`, `DrawSelf()`, `SetVelocity(Vector2)`, `GetVelocity()`.
-           - `GmRuntime` helpers: `GmRuntime.KeyboardCheck(KeyCode)`, `GmRuntime.KeyboardCheckPressed(KeyCode)`, `GmRuntime.KeyboardCheckReleased(KeyCode)`, `GmRuntime.VkLeft`, `GmRuntime.VkRight`, `GmRuntime.VkUp`, `GmRuntime.VkDown`, `GmRuntime.VkSpace`, `GmRuntime.VkEnter`, `GmRuntime.VkEscape`, `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDirection(...)`, `GmRuntime.PointDistance(...)`, `GmRuntime.LengthDirX(...)`, `GmRuntime.LengthDirY(...)`, `GmRuntime.RandomRange(...)`, `GmRuntime.IRandomRange(...)`, `GmRuntime.SetGlobal(key, val)`, `GmRuntime.GetGlobal<T>(key, defaultVal)`, `GmRuntime.RoomGoto(name)`, `GmRuntime.RoomRestart()`, `GmRuntime.InstanceExists<T>()`.
-        6. Do NOT invent unreferenced Unity types or leave TODO placeholders that break compilation. Declare instance variables initialized in `OnCreate()` as C# fields on the class.
+           - `GmBehaviour` public methods (usable from both Object subclasses and static Scripts): `PlaceMeeting<T>(float x, float y)`, `InstanceCreateLayer<T>(float x, float y, string layer = "Instances")`, `InstanceCreateDepth<T>(float x, float y, int depth)`, `InstanceDestroy()`, `SetVelocity(Vector2)`, `GetVelocity()`.
+           - `GmRuntime` helpers:
+             * Input: `GmRuntime.KeyboardCheck(KeyCode)`, `GmRuntime.KeyboardCheckPressed(KeyCode)`, `GmRuntime.KeyboardCheckReleased(KeyCode)`, `GmRuntime.MouseCheckButton(int)`, `GmRuntime.MouseCheckButtonPressed(int)`, `GmRuntime.MouseCheckButtonReleased(int)`, `GmRuntime.VkLeft`, `GmRuntime.VkRight`, `GmRuntime.VkUp`, `GmRuntime.VkDown`, `GmRuntime.VkSpace`, `GmRuntime.VkEnter`, `GmRuntime.VkEscape`, `GmRuntime.VkShift`, `GmRuntime.VkControl`, `GmRuntime.VkAlt`.
+             * Math & RNG: `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDistance(float x1, float y1, float x2, float y2)`, `GmRuntime.PointDirection(float x1, float y1, float x2, float y2)`, `GmRuntime.LengthDirX(float len, float dirDeg)`, `GmRuntime.LengthDirY(float len, float dirDeg)`, `GmRuntime.RandomRange(float min, float max)`, `GmRuntime.IRandomRange(int minInclusive, int maxInclusive)`, `GmRuntime.Choose<T>(params T[] items)`.
+             * Globals & Rooms: `GmRuntime.SetGlobal(string key, object? value)`, `GmRuntime.GetGlobal<T>(string key, T defaultValue = default!)`, `GmRuntime.RoomGoto(string sceneName)`, `GmRuntime.RoomRestart()`, `GmRuntime.RoomGotoNext()`.
+             * Instances & Audio: `GmRuntime.InstanceExists<T>()`, `GmRuntime.InstanceNumber<T>()`, `GmRuntime.InstanceNearest<T>(float x, float y)`, `GmRuntime.AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)`.
+        7. Do NOT invent unreferenced Unity types or leave TODO placeholders that break compilation. Declare instance variables initialized in `OnCreate()` as C# fields on the class.
 
         OUTPUT FORMAT:
         Return ONLY valid JSON matching this exact schema (no markdown commentary outside JSON):

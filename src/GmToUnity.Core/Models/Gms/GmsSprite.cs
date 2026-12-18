@@ -36,16 +36,16 @@ public sealed class GmsSprite
     public int BboxMode { get; set; }
 
     [JsonPropertyName("bbox_left")]
-    public int BboxLeft { get; set; }
+    public int? BboxLeft { get; set; }
 
     [JsonPropertyName("bbox_right")]
-    public int BboxRight { get; set; }
+    public int? BboxRight { get; set; }
 
     [JsonPropertyName("bbox_top")]
-    public int BboxTop { get; set; }
+    public int? BboxTop { get; set; }
 
     [JsonPropertyName("bbox_bottom")]
-    public int BboxBottom { get; set; }
+    public int? BboxBottom { get; set; }
 
     [JsonPropertyName("collisionKind")]
     public int CollisionKind { get; set; }

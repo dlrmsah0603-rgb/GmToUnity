@@ -8,6 +8,7 @@ public static class UnityEngineStubSource
     public const string Source = """
 #nullable enable
 using System;
+using System.Collections;
 
 namespace UnityEngine
 {
@@ -15,6 +16,60 @@ namespace UnityEngine
     {
         None = 0,
         InstanceID = 1
+    }
+
+    public enum FilterMode
+    {
+        Point = 0,
+        Bilinear = 1,
+        Trilinear = 2
+    }
+
+    public enum CameraClearFlags
+    {
+        Skybox = 1,
+        Color = 2,
+        SolidColor = 2,
+        Depth = 3,
+        Nothing = 4
+    }
+
+    public enum SpriteAlignment
+    {
+        Center = 0,
+        TopLeft = 1,
+        TopCenter = 2,
+        TopRight = 3,
+        LeftCenter = 4,
+        RightCenter = 5,
+        BottomLeft = 6,
+        BottomCenter = 7,
+        BottomRight = 8,
+        Custom = 9
+    }
+
+    public enum RigidbodyType2D
+    {
+        Dynamic = 0,
+        Kinematic = 1,
+        Static = 2
+    }
+
+    public enum ForceMode2D
+    {
+        Force = 0,
+        Impulse = 1
+    }
+
+    [Flags]
+    public enum RigidbodyConstraints2D
+    {
+        None = 0,
+        FreezePositionX = 1,
+        FreezePositionY = 2,
+        FreezeRotation = 4,
+        FreezePosition = 3,
+        FreezeAll = 7
     }
 
     public enum KeyCode
@@ -202,12 +257,72 @@ namespace UnityEngine
         public static int GetMask(params string[] layerNames) => 0;
     }
 
+    public struct Vector2Int
+    {
+        public int x;
+        public int y;
+        public Vector2Int(int x, int y) { this.x = x; this.y = y; }
+        public static Vector2Int zero => new(0, 0);
+        public static Vector2Int one => new(1, 1);
+    }
+
+    public struct Vector3Int
+    {
+        public int x;
+        public int y;
+        public int z;
+        public Vector3Int(int x, int y, int z = 0) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3Int zero => new(0, 0, 0);
+        public static Vector3Int one => new(1, 1, 1);
+    }
+
+    public struct BoundsInt
+    {
+        public Vector3Int position { get; set; }
+        public Vector3Int size { get; set; }
+        public int xMin => position.x;
+        public int xMax => position.x + size.x;
+        public int yMin => position.y;
+        public int yMax => position.y + size.y;
+    }
+
+    public struct Color32
+    {
+        public byte r, g, b, a;
+        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+        public static implicit operator Color(Color32 c) => new(c.r / 255f, c.g / 255f, c.b / 255f, c.a / 255f);
+    }
+
+    public struct AnimatorStateInfo
+    {
+        public float normalizedTime { get; }
+        public float length { get; }
+        public bool loop { get; }
+        public bool IsName(string name) => false;
+    }
+
+    public struct ContactFilter2D
+    {
+        public bool useTriggers { get; set; }
+        public bool useLayerMask { get; set; }
+        public LayerMask layerMask { get; set; }
+    }
+
+    public struct ContactPoint2D
+    {
+        public Vector2 point { get; }
+        public Vector2 normal { get; }
+        public Collider2D? collider { get; }
+    }
+
     public static class Mathf
     {
         public const float PI = (float)Math.PI;
         public const float Deg2Rad = PI / 180f;
         public const float Rad2Deg = 180f / PI;
         public const float Infinity = float.PositiveInfinity;
+        public const float NegativeInfinity = float.NegativeInfinity;
+        public const float Epsilon = 1.401298E-45f;
 
         public static float Abs(float f) => Math.Abs(f);
         public static int Abs(int value) => Math.Abs(value);
@@ -216,6 +331,16 @@ namespace UnityEngine
         public static int Clamp(int value, int min, int max) => Math.Clamp(value, min, max);
         public static float Clamp01(float value) => Math.Clamp(value, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + ((b - a) * Clamp01(t));
+        public static float LerpUnclamped(float a, float b, float t) => a + ((b - a) * t);
+        public static float InverseLerp(float a, float b, float value) => a != b ? Clamp01((value - a) / (b - a)) : 0f;
+        public static float MoveTowards(float current, float target, float maxDelta) =>
+            Math.Abs(target - current) <= maxDelta ? target : current + (Sign(target - current) * maxDelta);
+        public static float DeltaAngle(float current, float target) => Repeat(target - current + 180f, 360f) - 180f;
+        public static float MoveTowardsAngle(float current, float target, float maxDelta) =>
+            MoveTowards(current, current + DeltaAngle(current, target), maxDelta);
+        public static float Repeat(float t, float length) => Clamp(t - (Floor(t / length) * length), 0f, length);
+        public static float PingPong(float t, float length) => length - Math.Abs(Repeat(t, length * 2f) - length);
+        public static float Pow(float f, float p) => (float)Math.Pow(f, p);
         public static float Min(float a, float b) => Math.Min(a, b);
         public static float Max(float a, float b) => Math.Max(a, b);
         public static int Min(int a, int b) => Math.Min(a, b);
@@ -268,7 +393,16 @@ namespace UnityEngine
         public static void Log(object? message) { }
         public static void LogWarning(object? message) { }
         public static void LogError(object? message) { }
+        public static void LogException(Exception exception) { }
+        public static void DrawLine(Vector3 start, Vector3 end, Color color, float duration = 0f) { }
+        public static void DrawRay(Vector3 start, Vector3 dir, Color color, float duration = 0f) { }
     }
+
+    public class YieldInstruction { }
+    public sealed class WaitForSeconds : YieldInstruction { public WaitForSeconds(float seconds) { } }
+    public sealed class WaitForFixedUpdate : YieldInstruction { }
+    public sealed class WaitForEndOfFrame : YieldInstruction { }
+    public sealed class Coroutine : YieldInstruction { }
 
     public class Object
     {
@@ -276,6 +410,7 @@ namespace UnityEngine
 
         public static void DontDestroyOnLoad(Object target) { }
         public static void Destroy(Object obj, float t = 0f) { }
+        public static void DestroyImmediate(Object obj) { }
         public static T Instantiate<T>(T original) where T : Object => original;
         public static T Instantiate<T>(T original, Vector3 position, Quaternion rotation) where T : Object => original;
         public static T? FindObjectOfType<T>() where T : Object => default;
@@ -288,8 +423,14 @@ namespace UnityEngine
     {
         public GameObject gameObject { get; } = null!;
         public Transform transform { get; } = null!;
+        public string tag { get; set; } = "Untagged";
+        public bool CompareTag(string tag) => this.tag == tag;
         public T? GetComponent<T>() where T : class => default;
         public bool TryGetComponent<T>(out T? component) where T : class { component = default; return false; }
+        public T[] GetComponents<T>() where T : class => Array.Empty<T>();
+        public T? GetComponentInChildren<T>() where T : class => default;
+        public T[] GetComponentsInChildren<T>() where T : class => Array.Empty<T>();
+        public T? GetComponentInParent<T>() where T : class => default;
     }
 
     public class Behaviour : Component
@@ -297,7 +438,21 @@ namespace UnityEngine
         public bool enabled { get; set; } = true;
     }
 
-    public class MonoBehaviour : Behaviour { }
+    public class MonoBehaviour : Behaviour
+    {
+        public Coroutine StartCoroutine(IEnumerator routine) => new();
+        public Coroutine StartCoroutine(string methodName) => new();
+        public void StopCoroutine(Coroutine routine) { }
+        public void StopCoroutine(IEnumerator routine) { }
+        public void StopCoroutine(string methodName) { }
+        public void StopAllCoroutines() { }
+        public void Invoke(string methodName, float time) { }
+        public void InvokeRepeating(string methodName, float time, float repeatRate) { }
+        public void CancelInvoke() { }
+        public void CancelInvoke(string methodName) { }
+        public bool IsInvoking() => false;
+        public bool IsInvoking(string methodName) => false;
+    }
 
     public sealed class GameObject : Object
     {
@@ -305,13 +460,20 @@ namespace UnityEngine
         public GameObject(string name) { this.name = name; }
         public Transform transform { get; } = null!;
         public bool activeSelf => true;
+        public bool activeInHierarchy => true;
         public string tag { get; set; } = "Untagged";
         public int layer { get; set; }
         public void SetActive(bool value) { }
         public bool CompareTag(string tag) => this.tag == tag;
         public T AddComponent<T>() where T : Component => throw new NotImplementedException();
+        public Component AddComponent(Type componentType) => throw new NotImplementedException();
         public T? GetComponent<T>() where T : class => default;
         public bool TryGetComponent<T>(out T? component) where T : class { component = default; return false; }
+        public T[] GetComponents<T>() where T : class => Array.Empty<T>();
+        public T? GetComponentInChildren<T>() where T : class => default;
+        public static GameObject? Find(string name) => null;
+        public static GameObject? FindWithTag(string tag) => null;
+        public static GameObject[] FindGameObjectsWithTag(string tag) => Array.Empty<GameObject>();
     }
 
     public sealed class Transform : Component
@@ -322,9 +484,76 @@ namespace UnityEngine
         public Vector3 eulerAngles { get; set; }
         public Vector3 localEulerAngles { get; set; }
         public Quaternion rotation { get; set; } = Quaternion.identity;
+        public Vector3 right => Vector3.right;
+        public Vector3 up => Vector3.up;
+        public Vector3 forward => Vector3.forward;
         public Transform? parent { get; set; }
+        public int childCount => 0;
+        public void SetParent(Transform? parent, bool worldPositionStays = true) { this.parent = parent; }
+        public Transform GetChild(int index) => this;
+        public Transform? Find(string n) => null;
         public void Translate(Vector3 translation) { }
         public void Rotate(Vector3 eulers) { }
+    }
+
+    public class Texture : Object { public int width { get; set; } public int height { get; set; } }
+    public sealed class Texture2D : Texture { }
+    public sealed class Material : Object { public Color color { get; set; } = Color.white; }
+    public sealed class Shader : Object { public static Shader? Find(string name) => null; }
+    public sealed class Font : Object { }
+    public class Renderer : Component { public bool enabled { get; set; } = true; public string sortingLayerName { get; set; } = "Default"; public int sortingOrder { get; set; } }
+
+    public sealed class Camera : Behaviour
+    {
+        public static Camera? main => null;
+        public bool orthographic { get; set; } = true;
+        public float orthographicSize { get; set; } = 5f;
+        public Color backgroundColor { get; set; } = Color.black;
+        public CameraClearFlags clearFlags { get; set; } = CameraClearFlags.SolidColor;
+        public int pixelWidth => 1280;
+        public int pixelHeight => 720;
+        public Vector3 ScreenToWorldPoint(Vector3 position) => position;
+        public Vector3 WorldToScreenPoint(Vector3 position) => position;
+        public Vector3 ViewportToWorldPoint(Vector3 position) => position;
+    }
+
+    public sealed class AudioClip : Object { public float length { get; } }
+
+    public sealed class AudioSource : Behaviour
+    {
+        public AudioClip? clip { get; set; }
+        public float volume { get; set; } = 1f;
+        public float pitch { get; set; } = 1f;
+        public bool loop { get; set; }
+        public bool mute { get; set; }
+        public bool isPlaying => false;
+        public bool playOnAwake { get; set; } = true;
+        public void Play() { }
+        public void PlayOneShot(AudioClip clip, float volumeScale = 1f) { }
+        public void Stop() { }
+        public void Pause() { }
+        public void UnPause() { }
+        public static void PlayClipAtPoint(AudioClip clip, Vector3 position, float volume = 1f) { }
+    }
+
+    public sealed class AnimationClip : Object { public float length { get; } }
+    public class RuntimeAnimatorController : Object { }
+
+    public sealed class Animator : Behaviour
+    {
+        public RuntimeAnimatorController? runtimeAnimatorController { get; set; }
+        public float speed { get; set; } = 1f;
+        public void Play(string stateName) { }
+        public void Play(string stateName, int layer, float normalizedTime = float.NegativeInfinity) { }
+        public void SetBool(string name, bool value) { }
+        public void SetFloat(string name, float value) { }
+        public void SetInteger(string name, int value) { }
+        public void SetTrigger(string name) { }
+        public void ResetTrigger(string name) { }
+        public bool GetBool(string name) => false;
+        public float GetFloat(string name) => 0f;
+        public int GetInteger(string name) => 0;
+        public AnimatorStateInfo GetCurrentAnimatorStateInfo(int layerIndex) => default;
     }
 
     public sealed class Sprite : Object { }
@@ -339,36 +568,72 @@ namespace UnityEngine
         public int sortingOrder { get; set; }
     }
 
+    public sealed class PhysicsMaterial2D : Object
+    {
+        public float bounciness { get; set; }
+        public float friction { get; set; }
+    }
+
     public class Collider2D : Behaviour
     {
         public Bounds bounds { get; }
+        public Vector2 offset { get; set; }
         public bool isTrigger { get; set; }
+        public bool usedByEffector { get; set; }
+        public PhysicsMaterial2D? sharedMaterial { get; set; }
         public Rigidbody2D? attachedRigidbody { get; }
+        public bool OverlapPoint(Vector2 point) => false;
     }
 
     public sealed class BoxCollider2D : Collider2D
     {
         public Vector2 size { get; set; } = Vector2.one;
-        public Vector2 offset { get; set; }
     }
 
     public sealed class CircleCollider2D : Collider2D
     {
         public float radius { get; set; } = 0.5f;
-        public Vector2 offset { get; set; }
     }
+
+    public sealed class CapsuleCollider2D : Collider2D
+    {
+        public Vector2 size { get; set; } = Vector2.one;
+    }
+
+    public sealed class PolygonCollider2D : Collider2D
+    {
+        public Vector2[] points { get; set; } = Array.Empty<Vector2>();
+    }
+
+    public sealed class EdgeCollider2D : Collider2D
+    {
+        public Vector2[] points { get; set; } = Array.Empty<Vector2>();
+    }
+
+    public sealed class CompositeCollider2D : Collider2D { }
 
     public sealed class Rigidbody2D : Component
     {
+        public RigidbodyType2D bodyType { get; set; } = RigidbodyType2D.Dynamic;
         public Vector2 velocity { get; set; }
         public Vector2 linearVelocity { get; set; }
+        public float angularVelocity { get; set; }
+        public float rotation { get; set; }
+        public Vector2 position { get; set; }
         public float gravityScale { get; set; } = 1f;
         public float mass { get; set; } = 1f;
         public float drag { get; set; }
         public float angularDrag { get; set; } = 0.05f;
+        public float linearDamping { get; set; }
+        public float angularDamping { get; set; } = 0.05f;
         public bool isKinematic { get; set; }
+        public bool simulated { get; set; } = true;
+        public RigidbodyConstraints2D constraints { get; set; }
         public void AddForce(Vector2 force) { }
+        public void AddForce(Vector2 force, ForceMode2D mode) { }
+        public void AddTorque(float torque) { }
         public void MovePosition(Vector2 position) { }
+        public void MoveRotation(float angle) { }
     }
 
     public sealed class Collision2D
@@ -377,6 +642,9 @@ namespace UnityEngine
         public Collider2D collider { get; } = null!;
         public Transform transform { get; } = null!;
         public Vector2 relativeVelocity { get; }
+        public int contactCount => 0;
+        public ContactPoint2D[] contacts => Array.Empty<ContactPoint2D>();
+        public ContactPoint2D GetContact(int index) => default;
     }
 
     public struct RaycastHit2D
@@ -389,10 +657,115 @@ namespace UnityEngine
 
     public static class Physics2D
     {
+        public const int DefaultRaycastLayers = -5;
         public static Collider2D[] OverlapBoxAll(Vector2 point, Vector2 size, float angle) => Array.Empty<Collider2D>();
+        public static Collider2D[] OverlapBoxAll(Vector2 point, Vector2 size, float angle, int layerMask) => Array.Empty<Collider2D>();
         public static Collider2D? OverlapBox(Vector2 point, Vector2 size, float angle) => null;
+        public static Collider2D? OverlapBox(Vector2 point, Vector2 size, float angle, int layerMask) => null;
         public static Collider2D[] OverlapCircleAll(Vector2 point, float radius) => Array.Empty<Collider2D>();
+        public static Collider2D[] OverlapCircleAll(Vector2 point, float radius, int layerMask) => Array.Empty<Collider2D>();
+        public static Collider2D? OverlapCircle(Vector2 point, float radius) => null;
+        public static Collider2D? OverlapCircle(Vector2 point, float radius, int layerMask) => null;
+        public static Collider2D? OverlapPoint(Vector2 point) => null;
+        public static Collider2D? OverlapPoint(Vector2 point, int layerMask) => null;
         public static RaycastHit2D Raycast(Vector2 origin, Vector2 direction, float distance = float.PositiveInfinity) => default;
+        public static RaycastHit2D Raycast(Vector2 origin, Vector2 direction, float distance, int layerMask) => default;
+        public static RaycastHit2D[] RaycastAll(Vector2 origin, Vector2 direction, float distance = float.PositiveInfinity) => Array.Empty<RaycastHit2D>();
+        public static RaycastHit2D[] RaycastAll(Vector2 origin, Vector2 direction, float distance, int layerMask) => Array.Empty<RaycastHit2D>();
+        public static RaycastHit2D Linecast(Vector2 start, Vector2 end, int layerMask = DefaultRaycastLayers) => default;
+    }
+
+    public class GridLayout : Behaviour
+    {
+        public Vector3 cellSize { get; set; } = Vector3.one;
+        public Vector3Int WorldToCell(Vector3 worldPosition) => Vector3Int.zero;
+        public Vector3 CellToWorld(Vector3Int cellPosition) => Vector3.zero;
+        public Vector3 GetCellCenterWorld(Vector3Int position) => Vector3.zero;
+    }
+
+    public sealed class Grid : GridLayout { }
+
+    public static class JsonUtility
+    {
+        public static T? FromJson<T>(string json) => default;
+        public static string ToJson(object obj, bool prettyPrint = false) => "{}";
+    }
+
+    public static class Application
+    {
+        public static string dataPath => string.Empty;
+        public static string persistentDataPath => string.Empty;
+        public static int targetFrameRate { get; set; } = 60;
+        public static bool isPlaying => false;
+        public static void Quit() { }
+    }
+
+    public static class PlayerPrefs
+    {
+        public static int GetInt(string key, int defaultValue = 0) => defaultValue;
+        public static void SetInt(string key, int value) { }
+        public static float GetFloat(string key, float defaultValue = 0f) => defaultValue;
+        public static void SetFloat(string key, float value) { }
+        public static string GetString(string key, string defaultValue = "") => defaultValue;
+        public static void SetString(string key, string value) { }
+        public static bool HasKey(string key) => false;
+        public static void Save() { }
+    }
+}
+
+namespace UnityEngine.Tilemaps
+{
+    public class TileBase : Object { }
+
+    public class Tile : TileBase
+    {
+        public Sprite? sprite { get; set; }
+        public Color color { get; set; } = Color.white;
+    }
+
+    public sealed class Tilemap : Behaviour
+    {
+        public Color color { get; set; } = Color.white;
+        public Vector3Int size { get; }
+        public BoundsInt cellBounds { get; }
+        public TileBase? GetTile(Vector3Int position) => null;
+        public T? GetTile<T>(Vector3Int position) where T : TileBase => null;
+        public void SetTile(Vector3Int position, TileBase? tile) { }
+        public bool HasTile(Vector3Int position) => false;
+        public void ClearAllTiles() { }
+        public Vector3Int WorldToCell(Vector3 worldPosition) => Vector3Int.zero;
+        public Vector3 CellToWorld(Vector3Int cellPosition) => Vector3.zero;
+        public Vector3 GetCellCenterWorld(Vector3Int position) => Vector3.zero;
+    }
+
+    public sealed class TilemapRenderer : Behaviour
+    {
+        public int sortingOrder { get; set; }
+        public string sortingLayerName { get; set; } = "Default";
+    }
+
+    public sealed class TilemapCollider2D : Collider2D { }
+}
+
+namespace UnityEngine.UI
+{
+    public class Text : Behaviour
+    {
+        public string text { get; set; } = string.Empty;
+        public Color color { get; set; } = Color.white;
+        public int fontSize { get; set; } = 14;
+    }
+
+    public class Image : Behaviour
+    {
+        public Sprite? sprite { get; set; }
+        public Color color { get; set; } = Color.white;
+        public float fillAmount { get; set; } = 1f;
+    }
+
+    public sealed class Canvas : Behaviour
+    {
+        public int sortingOrder { get; set; }
     }
 }
 

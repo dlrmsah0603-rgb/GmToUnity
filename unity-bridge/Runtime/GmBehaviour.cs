@@ -165,7 +165,7 @@ namespace GmToUnity.Runtime
         protected virtual void OnDestroyEvent() { }
         protected virtual void OnGmCollision(GmBehaviour other) { }
 
-        protected void SetVelocity(Vector2 velocity)
+        public void SetVelocity(Vector2 velocity)
         {
             if (Rigidbody2DComponent == null)
             {
@@ -179,7 +179,7 @@ namespace GmToUnity.Runtime
 #endif
         }
 
-        protected Vector2 GetVelocity()
+        public Vector2 GetVelocity()
         {
             if (Rigidbody2DComponent == null)
             {
@@ -193,7 +193,7 @@ namespace GmToUnity.Runtime
 #endif
         }
 
-        protected bool PlaceMeeting<T>(float targetX, float targetY) where T : Component
+        public bool PlaceMeeting<T>(float targetX, float targetY) where T : Component
         {
             var size = Collider2DComponent != null
                 ? (Vector2)Collider2DComponent.bounds.size
@@ -211,7 +211,7 @@ namespace GmToUnity.Runtime
             return false;
         }
 
-        protected T InstanceCreateLayer<T>(float spawnX, float spawnY, string layerName = "Instances") where T : GmBehaviour
+        public T InstanceCreateLayer<T>(float spawnX, float spawnY, string layerName = "Instances") where T : GmBehaviour
         {
             var go = new GameObject(typeof(T).Name);
             go.transform.position = new Vector3(spawnX, spawnY, 0f);
@@ -220,7 +220,7 @@ namespace GmToUnity.Runtime
             return go.AddComponent<T>();
         }
 
-        protected T InstanceCreateDepth<T>(float spawnX, float spawnY, int targetDepth) where T : GmBehaviour
+        public T InstanceCreateDepth<T>(float spawnX, float spawnY, int targetDepth) where T : GmBehaviour
         {
             var go = new GameObject(typeof(T).Name);
             go.transform.position = new Vector3(spawnX, spawnY, 0f);
@@ -231,12 +231,12 @@ namespace GmToUnity.Runtime
             return instance;
         }
 
-        protected void InstanceDestroy()
+        public void InstanceDestroy()
         {
             UnityEngine.Object.Destroy(gameObject);
         }
 
-        protected void DrawSelf()
+        protected virtual void DrawSelf()
         {
             if (SpriteRendererComponent != null)
             {

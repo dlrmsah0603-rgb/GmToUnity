@@ -23,7 +23,7 @@
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
           <TextBlock Text="PPU:" VerticalAlignment="Center" Opacity="0.85" />
-          <NumericUpDown Value="{Binding PixelsPerUnit, Mode=TwoWay}"
+          <NumericUpDown Value="{Binding Settings.PixelsPerUnit, Mode=TwoWay}"
                          Minimum="1"
                          Maximum="512"
                          Increment="8"
@@ -63,40 +63,40 @@
 
         <Button Grid.Column="6"
                 Content="Validate C#"
-                Command="{Binding ValidateCurrentCSharpCommand}"
+                Command="{Binding Progress.ValidateCurrentCSharpCommand}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
         <Button Grid.Column="7"
                 Content="Transpile Selected"
-                Command="{Binding TranspileSelectedCommand}"
+                Command="{Binding Progress.TranspileSelectedCommand}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
         <Button Grid.Column="8"
                 Content="Transpile All"
-                Command="{Binding TranspileAllCommand}"
-                IsVisible="{Binding !IsTranspiling}"
+                Command="{Binding Progress.TranspileAllCommand}"
+                IsVisible="{Binding !Progress.IsTranspiling}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
         <Button Grid.Column="8"
                 Content="Cancel"
-                Command="{Binding CancelTranspileCommand}"
-                IsVisible="{Binding IsTranspiling}"
+                Command="{Binding Progress.CancelTranspileCommand}"
+                IsVisible="{Binding Progress.IsTranspiling}"
                 Padding="10,6"
                 Margin="0,0,8,0" />
 
         <Button Grid.Column="9"
                 Content="LLM Settings"
-                Command="{Binding ToggleSettingsCommand}"
+                Command="{Binding Settings.ToggleSettingsCommand}"
                 Padding="10,6" />
       </Grid>
     </Border>
 
     <!-- Collapsible LLM & Roslyn Settings Panel -->
     <Border Grid.Row="1"
-            IsVisible="{Binding IsSettingsVisible}"
+            IsVisible="{Binding Settings.IsSettingsVisible}"
             Background="#1B2029"
             BorderBrush="#2E3644"
             BorderThickness="1"
@@ -106,34 +106,34 @@
       <Grid ColumnDefinitions="190,*,180,180,100,200">
         <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Provider" FontSize="11" Opacity="0.75" />
-          <ComboBox ItemsSource="{Binding ProviderOptions}"
-                    SelectedIndex="{Binding SelectedProviderIndex, Mode=TwoWay}"
+          <ComboBox ItemsSource="{Binding Settings.ProviderOptions}"
+                    SelectedIndex="{Binding Settings.SelectedProviderIndex, Mode=TwoWay}"
                     HorizontalAlignment="Stretch" />
         </StackPanel>
 
         <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Endpoint URL" FontSize="11" Opacity="0.75" />
-          <TextBox Text="{Binding ApiEndpoint, Mode=TwoWay}" Watermark="API endpoint URL" />
+          <TextBox Text="{Binding Settings.ApiEndpoint, Mode=TwoWay}" Watermark="API endpoint URL" />
         </StackPanel>
 
         <StackPanel Grid.Column="2" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Model" FontSize="11" Opacity="0.75" />
-          <TextBox Text="{Binding ModelName, Mode=TwoWay}" Watermark="e.g. gemini-2.5-flash" />
+          <TextBox Text="{Binding Settings.ModelName, Mode=TwoWay}" Watermark="e.g. gemini-2.5-flash" />
         </StackPanel>
 
         <StackPanel Grid.Column="3" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="API Key" FontSize="11" Opacity="0.75" />
-          <TextBox Text="{Binding ApiKey, Mode=TwoWay}" PasswordChar="•" Watermark="Optional for local LLM" />
+          <TextBox Text="{Binding Settings.ApiKey, Mode=TwoWay}" PasswordChar="•" Watermark="Optional for local LLM" />
         </StackPanel>
 
         <StackPanel Grid.Column="4" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Max Repairs" FontSize="11" Opacity="0.75" />
-          <NumericUpDown Value="{Binding MaxRepairAttempts, Mode=TwoWay}" Minimum="0" Maximum="10" />
+          <NumericUpDown Value="{Binding Settings.MaxRepairAttempts, Mode=TwoWay}" Minimum="0" Maximum="10" />
         </StackPanel>
 
         <StackPanel Grid.Column="5" Spacing="4">
           <TextBlock Text="Unity Managed DLL Dir (opt.)" FontSize="11" Opacity="0.75" />
-          <TextBox Text="{Binding UnityManagedDllDir, Mode=TwoWay}" Watermark="Leave blank for built-in stub" />
+          <TextBox Text="{Binding Settings.UnityManagedDllDir, Mode=TwoWay}" Watermark="Leave blank for built-in stub" />
         </StackPanel>
       </Grid>
     </Border>
@@ -152,8 +152,8 @@
                      Margin="4,2,4,6" />
 
           <TreeView Grid.Row="1"
-                    ItemsSource="{Binding TreeNodes}"
-                    SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
+                    ItemsSource="{Binding Explorer.TreeNodes}"
+                    SelectedItem="{Binding Explorer.SelectedNode, Mode=TwoWay}">
             <TreeView.Styles>
               <Style Selector="TreeViewItem" x:DataType="vm:ResourceTreeNodeViewModel">
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -183,7 +183,7 @@
 
           <!-- Selected Resource Metadata -->
           <Border Grid.Row="0" Background="#222833" CornerRadius="4" Padding="10,6" Margin="0,0,0,8">
-            <TextBlock Text="{Binding SelectedItemMetadata}"
+            <TextBlock Text="{Binding Explorer.SelectedItemMetadata}"
                        TextWrapping="Wrap"
                        FontSize="12"
                        Opacity="0.9" />
@@ -191,7 +191,7 @@
 
           <!-- Object Event Selector Strip -->
           <Border Grid.Row="1"
-                  IsVisible="{Binding HasSelectedObjectEvents}"
+                  IsVisible="{Binding Explorer.HasSelectedObjectEvents}"
                   Background="#222833"
                   CornerRadius="4"
                   Padding="6"
@@ -204,8 +204,8 @@
                          FontSize="12"
                          Margin="4,0,8,0" />
               <ListBox Grid.Column="1"
-                       ItemsSource="{Binding SelectedObjectEvents}"
-                       SelectedItem="{Binding SelectedEvent, Mode=TwoWay}"
+                       ItemsSource="{Binding Explorer.SelectedObjectEvents}"
+                       SelectedItem="{Binding Explorer.SelectedEvent, Mode=TwoWay}"
                        Background="Transparent">
                 <ListBox.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -224,16 +224,16 @@
           <!-- Mode A: Side-by-Side GML vs Unity C# Viewer (Object & Script) -->
           <Grid Grid.Row="2"
                 ColumnDefinitions="*,6,*"
-                IsVisible="{Binding IsCodeComparisonVisible}">
+                IsVisible="{Binding Explorer.IsCodeComparisonVisible}">
             <Grid Grid.Column="0" RowDefinitions="Auto,*">
               <TextBlock Grid.Row="0"
-                         Text="{Binding SelectedCodeTitle}"
+                         Text="{Binding Explorer.SelectedCodeTitle}"
                          FontWeight="SemiBold"
                          FontSize="13"
                          Opacity="0.95"
                          Margin="0,0,0,6" />
               <TextBox Grid.Row="1"
-                       Text="{Binding SelectedCodeContent, Mode=OneWay}"
+                       Text="{Binding Explorer.SelectedCodeContent, Mode=OneWay}"
                        IsReadOnly="True"
                        AcceptsReturn="True"
                        TextWrapping="NoWrap"
@@ -249,19 +249,19 @@
             <Grid Grid.Column="2" RowDefinitions="Auto,*">
               <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
                 <TextBlock Grid.Column="0"
-                           Text="{Binding GeneratedCSharpTitle}"
+                           Text="{Binding Explorer.GeneratedCSharpTitle}"
                            FontWeight="SemiBold"
                            FontSize="13"
                            Opacity="0.95"
                            VerticalAlignment="Center" />
                 <Border Grid.Column="1" Background="#222833" CornerRadius="4" Padding="8,2">
-                  <TextBlock Text="{Binding ValidationSummary}"
+                  <TextBlock Text="{Binding Explorer.ValidationSummary}"
                              FontSize="11.5"
                              Opacity="0.9" />
                 </Border>
               </Grid>
               <TextBox Grid.Row="1"
-                       Text="{Binding GeneratedCSharpCode, Mode=TwoWay}"
+                       Text="{Binding Explorer.GeneratedCSharpCode, Mode=TwoWay}"
                        IsReadOnly="False"
                        AcceptsReturn="True"
                        TextWrapping="NoWrap"
@@ -276,15 +276,15 @@
           <!-- Mode B: Full-Width IR Details Viewer (Sprites, Rooms, Stubs, Categories) -->
           <Grid Grid.Row="2"
                 RowDefinitions="Auto,*"
-                IsVisible="{Binding !IsCodeComparisonVisible}">
+                IsVisible="{Binding !Explorer.IsCodeComparisonVisible}">
             <TextBlock Grid.Row="0"
-                       Text="{Binding SelectedCodeTitle}"
+                       Text="{Binding Explorer.SelectedCodeTitle}"
                        FontWeight="SemiBold"
                        FontSize="13"
                        Opacity="0.95"
                        Margin="0,0,0,6" />
             <TextBox Grid.Row="1"
-                     Text="{Binding SelectedCodeContent, Mode=OneWay}"
+                     Text="{Binding Explorer.SelectedCodeContent, Mode=OneWay}"
                      IsReadOnly="True"
                      AcceptsReturn="True"
                      TextWrapping="NoWrap"
@@ -304,7 +304,7 @@
       <Grid RowDefinitions="Auto,*">
         <TextBlock Grid.Row="0" Text="Transpiler &amp; Roslyn Log" FontWeight="SemiBold" FontSize="12" Opacity="0.85" Margin="0,0,0,4" />
         <ListBox Grid.Row="1"
-                 ItemsSource="{Binding Logs}"
+                 ItemsSource="{Binding Progress.Logs}"
                  Background="#111419"
                  FontFamily="Cascadia Mono, Consolas, Courier New, monospace"
                  FontSize="11.5" />
@@ -312,11 +312,28 @@
     </Border>
 
     <!-- Status Bar -->
-    <TextBlock Grid.Row="4"
-               Text="{Binding StatusMessage}"
-               FontSize="12"
-               Opacity="0.75"
-               Margin="4,0" />
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" Margin="4,0">
+      <TextBlock Grid.Column="0"
+                 Text="{Binding Progress.StatusMessage}"
+                 FontSize="12"
+                 Opacity="0.75"
+                 VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1"
+                 Text="{Binding Progress.ProgressText}"
+                 FontSize="11.5"
+                 Opacity="0.8"
+                 Margin="8,0"
+                 VerticalAlignment="Center"
+                 IsVisible="{Binding Progress.IsTranspiling}" />
+      <ProgressBar Grid.Column="2"
+                   Minimum="0"
+                   Maximum="100"
+                   Value="{Binding Progress.ProgressPercentage}"
+                   Width="140"
+                   Height="12"
+                   VerticalAlignment="Center"
+                   IsVisible="{Binding Progress.IsTranspiling}" />
+    </Grid>
 
   </Grid>
 </Window>

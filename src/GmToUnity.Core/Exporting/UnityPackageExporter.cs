@@ -138,6 +138,20 @@ public sealed class UnityPackageExporter
                 result.StubScriptsGenerated++;
             }
         }
+
+        foreach (var room in project.Rooms)
+        {
+            if (string.IsNullOrWhiteSpace(room.GeneratedCreationCodeCSharp))
+            {
+                continue;
+            }
+
+            var className = string.IsNullOrWhiteSpace(room.UnityBootstrapperClassName)
+                ? $"{CoordinateConverter.ToPascalCaseIdentifier(room.Name)}RoomBootstrap"
+                : room.UnityBootstrapperClassName;
+            File.WriteAllText(Path.Combine(scriptsRoot, $"{className}.cs"), room.GeneratedCreationCodeCSharp);
+            result.ScriptsWritten++;
+        }
     }
 
     private static void ExportBridgeSources(string outDir, UnityExportResult result)
@@ -182,8 +196,10 @@ public sealed class UnityPackageExporter
         {
             var parentObj = project.Objects.FirstOrDefault(
                 o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
-            baseClass = parentObj?.UnityClassName
-                ?? CoordinateConverter.ToPascalCaseIdentifier(obj.ParentObjectName);
+            if (parentObj is not null)
+            {
+                baseClass = parentObj.UnityClassName;
+            }
         }
 
         return $$"""

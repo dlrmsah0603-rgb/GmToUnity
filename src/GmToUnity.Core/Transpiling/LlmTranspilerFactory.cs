@@ -7,6 +7,7 @@ public static class LlmTranspilerFactory
         {
             LlmProviderKind.Gemini => new GeminiLlmTranspiler(settings, httpClient),
             LlmProviderKind.OpenAiCompatible => new OpenAiCompatibleLlmTranspiler(settings, httpClient),
+            LlmProviderKind.Mock => new MockLlmTranspiler(),
             _ => throw new ArgumentOutOfRangeException(nameof(settings), $"Unsupported LLM provider: {settings.Provider}")
         };
 }

@@ -43,6 +43,8 @@ namespace GmToUnity.EditorBridge
         public string name = string.Empty;
         public int width;
         public int height;
+        public float unityWidth;
+        public float unityHeight;
         public float pixelsPerUnit = 32f;
         public float originX;
         public float originY;
@@ -54,6 +56,10 @@ namespace GmToUnity.EditorBridge
         public int bboxRight;
         public int bboxTop;
         public int bboxBottom;
+        public float colliderOffsetX;
+        public float colliderOffsetY;
+        public float colliderSizeX;
+        public float colliderSizeY;
         public int collisionKind;
         public List<GmSpriteFrameIrDto> frames = new List<GmSpriteFrameIrDto>();
     }
@@ -106,6 +112,7 @@ namespace GmToUnity.EditorBridge
         public float unityWidth;
         public float unityHeight;
         public bool persistent;
+        public string unityBootstrapperClassName = string.Empty;
         public List<GmRoomLayerIrDto> layers = new List<GmRoomLayerIrDto>();
     }
 

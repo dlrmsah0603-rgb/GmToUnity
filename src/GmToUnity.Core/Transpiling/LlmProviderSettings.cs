@@ -3,7 +3,8 @@ namespace GmToUnity.Core.Transpiling;
 public enum LlmProviderKind
 {
     Gemini,
-    OpenAiCompatible
+    OpenAiCompatible,
+    Mock
 }
 
 public sealed class LlmProviderSettings
@@ -12,6 +13,7 @@ public sealed class LlmProviderSettings
     public const string DefaultGeminiModel = "gemini-2.5-flash";
     public const string DefaultOpenAiEndpoint = "http://localhost:11434/v1/chat/completions";
     public const string DefaultOpenAiModel = "qwen2.5-coder:14b";
+    public const string DefaultMockModel = "mock-dry-run";
 
     public LlmProviderKind Provider { get; set; } = LlmProviderKind.Gemini;
     public string ApiKey { get; set; } = string.Empty;
@@ -40,5 +42,13 @@ public sealed class LlmProviderSettings
         ApiKey = apiKey,
         EndpointUrl = endpoint,
         ModelName = model
+    };
+
+    public static LlmProviderSettings CreateMockDefault() => new()
+    {
+        Provider = LlmProviderKind.Mock,
+        EndpointUrl = "mock://local",
+        ModelName = DefaultMockModel,
+        MaxRepairAttempts = 1
     };
 }

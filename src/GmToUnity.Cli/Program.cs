@@ -26,6 +26,7 @@ internal static class Program
 
         bool runTranspile = false;
         bool includeStubs = true;
+        bool includeRoomCode = true;
         string providerArg = "gemini";
         string? endpointArg = null;
         string? modelArg = null;
@@ -51,6 +52,15 @@ internal static class Program
             else if (arg.Equals("--transpile", StringComparison.OrdinalIgnoreCase))
             {
                 runTranspile = true;
+            }
+            else if (arg.Equals("--dry-run", StringComparison.OrdinalIgnoreCase))
+            {
+                runTranspile = true;
+                providerArg = "mock";
+            }
+            else if (arg.Equals("--no-room-code", StringComparison.OrdinalIgnoreCase))
+            {
+                includeRoomCode = false;
             }
             else if (arg.Equals("--provider", StringComparison.OrdinalIgnoreCase))
             {
@@ -152,7 +162,11 @@ internal static class Program
                 Console.WriteLine();
                 Console.WriteLine($"Starting transpilation with {transpiler.ProviderName} (Model: {settings.ModelName}, MaxRetries: {settings.MaxRepairAttempts})...");
 
-                var results = await pipeline.TranspileProjectAsync(projectIr, settings.MaxRepairAttempts, progress);
+                var results = await pipeline.TranspileProjectAsync(
+                    projectIr,
+                    settings.MaxRepairAttempts,
+                    progress,
+                    includeRoomCreationCode: includeRoomCode);
                 var passed = results.Count(r => r.Success);
                 Console.WriteLine($"Transpilation finished: {passed}/{results.Count} passed Roslyn verification.");
 
@@ -225,6 +239,13 @@ internal static class Program
         string? apiKeyArg,
         int maxRetries)
     {
+        if (providerArg.Equals("mock", StringComparison.OrdinalIgnoreCase))
+        {
+            var mockSettings = LlmProviderSettings.CreateMockDefault();
+            mockSettings.MaxRepairAttempts = maxRetries;
+            return mockSettings;
+        }
+
         var isOpenAi = providerArg.Equals("openai", StringComparison.OrdinalIgnoreCase) ||
                        providerArg.Equals("ollama", StringComparison.OrdinalIgnoreCase) ||
                        providerArg.Equals("local", StringComparison.OrdinalIgnoreCase);
@@ -273,7 +294,9 @@ internal static class Program
         Console.WriteLine("  --out, -o <file>         Write ProjectIr JSON to file");
         Console.WriteLine("  --ppu <number>           Pixels Per Unit (default: 32)");
         Console.WriteLine("  --transpile              Run LLM GML->C# transpilation + Roslyn validation loop");
-        Console.WriteLine("  --provider <gemini|openai>  LLM backend (default: gemini)");
+        Console.WriteLine("  --dry-run                Run offline transpilation using Mock LLM provider");
+        Console.WriteLine("  --no-room-code           Skip transpiling room/instance creation code");
+        Console.WriteLine("  --provider <gemini|openai|mock>  LLM backend (default: gemini)");
         Console.WriteLine("  --endpoint <url>         Custom API base/completions endpoint");
         Console.WriteLine("  --model <name>           Model name (e.g. gemini-2.5-flash, qwen2.5-coder:14b)");
         Console.WriteLine("  --api-key <key>          API key (or set GEMINI_API_KEY / OPENAI_API_KEY)");

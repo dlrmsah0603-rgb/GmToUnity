@@ -34,6 +34,38 @@ public static class CoordinateConverter
     }
 
     /// <summary>
+    /// Converts GMS2 inclusive pixel bounding box (top-left Y-Down) relative to sprite origin
+    /// into Unity BoxCollider2D offset and size in world units (Y-Up).
+    /// </summary>
+    public static (float OffsetX, float OffsetY, float SizeX, float SizeY) GmsSpriteBboxToUnityCollider(
+        int bboxLeft,
+        int bboxRight,
+        int bboxTop,
+        int bboxBottom,
+        float originX,
+        float originY,
+        float ppu)
+    {
+        if (ppu <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ppu), "PixelsPerUnit must be greater than zero.");
+        }
+
+        var clampedRight = Math.Max(bboxLeft, bboxRight);
+        var clampedBottom = Math.Max(bboxTop, bboxBottom);
+        var widthPx = clampedRight - bboxLeft + 1;
+        var heightPx = clampedBottom - bboxTop + 1;
+        var centerX = (bboxLeft + clampedRight + 1) * 0.5f;
+        var centerY = (bboxTop + clampedBottom + 1) * 0.5f;
+
+        var sizeX = widthPx / ppu;
+        var sizeY = heightPx / ppu;
+        var offsetX = (centerX - originX) / ppu;
+        var offsetY = (originY - centerY) / ppu;
+        return (offsetX, offsetY, sizeX, sizeY);
+    }
+
+    /// <summary>
     /// Resolves effective pixel origin (xOrigin, yOrigin) from GMS 2.3 (xorig/yorig) or 2024+ (sequence.xorigin/yorigin) or Origin enum.
     /// </summary>
     public static (float XOrigin, float YOrigin) ResolveSpriteOrigin(GmsSprite sprite)

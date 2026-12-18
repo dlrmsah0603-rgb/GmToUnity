@@ -129,5 +129,42 @@ namespace GmToUnity.Runtime
             return UnityEngine.Object.FindObjectsOfType<T>().Length;
 #endif
         }
+
+        public static T? InstanceNearest<T>(float targetX, float targetY) where T : GmBehaviour
+        {
+#if UNITY_6000_0_OR_NEWER
+            var candidates = UnityEngine.Object.FindObjectsByType<T>(FindObjectsSortMode.None);
+#else
+            var candidates = UnityEngine.Object.FindObjectsOfType<T>();
+#endif
+            T? nearest = null;
+            var bestDistSq = float.PositiveInfinity;
+            foreach (var candidate in candidates)
+            {
+                if (candidate == null)
+                {
+                    continue;
+                }
+
+                var dx = candidate.x - targetX;
+                var dy = candidate.y - targetY;
+                var distSq = (dx * dx) + (dy * dy);
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    nearest = candidate;
+                }
+            }
+
+            return nearest;
+        }
+
+        public static void AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)
+        {
+            if (source != null && clip != null)
+            {
+                source.PlayOneShot(clip, Mathf.Clamp01(volume));
+            }
+        }
     }
 }

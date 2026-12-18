@@ -68,8 +68,47 @@ public sealed class GmsRoomLayer
     [JsonPropertyName("spriteId")]
     public GmsResourceRef? SpriteId { get; set; }
 
+    [JsonPropertyName("x")]
+    public float X { get; set; }
+
+    [JsonPropertyName("y")]
+    public float Y { get; set; }
+
+    [JsonPropertyName("tilesetId")]
+    public GmsResourceRef? TilesetId { get; set; }
+
+    [JsonPropertyName("tiles")]
+    public GmsTileMapData? Tiles { get; set; }
+
+    [JsonPropertyName("htiled")]
+    public bool HTiled { get; set; }
+
+    [JsonPropertyName("vtiled")]
+    public bool VTiled { get; set; }
+
+    [JsonPropertyName("stretch")]
+    public bool Stretch { get; set; }
+
+    [JsonPropertyName("hspeed")]
+    public float HSpeed { get; set; }
+
+    [JsonPropertyName("vspeed")]
+    public float VSpeed { get; set; }
+
+    [JsonPropertyName("animationFPS")]
+    public float AnimationFps { get; set; } = 15f;
+
+    [JsonPropertyName("animationSpeedType")]
+    public int AnimationSpeedType { get; set; }
+
+    [JsonPropertyName("assets")]
+    public List<GmsRoomAsset>? Assets { get; set; } = [];
+
+    [JsonPropertyName("layers")]
+    public List<GmsRoomLayer>? SubLayers { get; set; } = [];
+
     [JsonPropertyName("instances")]
-    public List<GmsRoomInstance> Instances { get; set; } = [];
+    public List<GmsRoomInstance>? Instances { get; set; } = [];
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
@@ -108,11 +147,77 @@ public sealed class GmsRoomInstance
     public float Rotation { get; set; }
 
     [JsonPropertyName("colour")]
-    public uint Colour { get; set; } = 4294967295; // 0xFFFFFFFF (white)
+    public uint? Colour { get; set; } = 4294967295; // 0xFFFFFFFF (white)
 
     [JsonPropertyName("hasCreationCode")]
     public bool HasCreationCode { get; set; }
 
     [JsonIgnore]
     public string EffectiveName => GmsSchemaHelper.ResolveName(Name, PercentName);
+}
+
+public sealed class GmsTileMapData
+{
+    [JsonPropertyName("SerialiseWidth")]
+    public int SerialiseWidth { get; set; }
+
+    [JsonPropertyName("SerialiseHeight")]
+    public int SerialiseHeight { get; set; }
+
+    [JsonPropertyName("TileSerialiseData")]
+    public List<long>? TileSerialiseData { get; set; }
+
+    [JsonPropertyName("TileCompressedData")]
+    public List<long>? TileCompressedData { get; set; }
+
+    [JsonPropertyName("TileDataFormat")]
+    public int TileDataFormat { get; set; }
+}
+
+public sealed class GmsRoomAsset
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("%Name")]
+    public string? PercentName { get; set; }
+
+    [JsonPropertyName("resourceType")]
+    public string? ResourceType { get; set; }
+
+    [JsonPropertyName("spriteId")]
+    public GmsResourceRef? SpriteId { get; set; }
+
+    [JsonPropertyName("x")]
+    public float X { get; set; }
+
+    [JsonPropertyName("y")]
+    public float Y { get; set; }
+
+    [JsonPropertyName("scaleX")]
+    public float ScaleX { get; set; } = 1f;
+
+    [JsonPropertyName("scaleY")]
+    public float ScaleY { get; set; } = 1f;
+
+    [JsonPropertyName("rotation")]
+    public float Rotation { get; set; }
+
+    [JsonPropertyName("colour")]
+    public uint? Colour { get; set; } = 4294967295; // 0xFFFFFFFF (white)
+
+    [JsonPropertyName("headPosition")]
+    public float HeadPosition { get; set; }
+
+    [JsonPropertyName("animationSpeed")]
+    public float AnimationSpeed { get; set; } = 1f;
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+    [JsonIgnore]
+    public string EffectiveName => GmsSchemaHelper.ResolveName(Name, PercentName);
+
+    [JsonIgnore]
+    public string EffectiveAssetType => GmsSchemaHelper.ResolveResourceType(ResourceType, ExtensionData, "GMRGraphic");
 }

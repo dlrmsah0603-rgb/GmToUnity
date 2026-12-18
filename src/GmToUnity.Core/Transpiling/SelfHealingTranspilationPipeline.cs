@@ -89,14 +89,7 @@ public sealed class SelfHealingTranspilationPipeline
             events[key] = ev.GmlCode;
         }
 
-        string? parentClassName = null;
-        if (!string.IsNullOrWhiteSpace(obj.ParentObjectName))
-        {
-            var parentObj = project.Objects.FirstOrDefault(
-                o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
-            parentClassName = parentObj?.UnityClassName
-                ?? CoordinateConverter.ToPascalCaseIdentifier(obj.ParentObjectName);
-        }
+        var parentClassName = ResolveParentClassName(obj, project);
 
         var request = new TranspileRequest(
             ResourceName: obj.Name,
@@ -120,16 +113,54 @@ public sealed class SelfHealingTranspilationPipeline
             ct);
     }
 
-    public async Task<IReadOnlyList<PipelineTranspileResult>> TranspileProjectAsync(
+    public Task<PipelineTranspileResult> TranspileRoomCreationCodeAsync(
+        RoomIr room,
         ProjectIr project,
+        IReadOnlyList<SourceFileInput>? companionSources = null,
         int maxRepairAttempts = 3,
         IProgress<TranspileProgressEvent>? progress = null,
         CancellationToken ct = default)
     {
+        var events = BuildRoomCreationEvents(room);
+        var className = ResolveRoomBootstrapperClassName(room);
+        room.UnityBootstrapperClassName = className;
+
+        var request = new TranspileRequest(
+            ResourceName: room.Name,
+            UnityClassName: className,
+            ParentClassName: "MonoBehaviour",
+            EventsGml: events,
+            ContextSummary: GmlPromptBuilder.BuildProjectContextSummary(project),
+            IsScript: false);
+
+        var mergedCompanions = BuildCompanionSources(project, room.Name, companionSources);
+
+        return RunWithSelfHealingAsync(
+            request,
+            $"{className}.cs",
+            mergedCompanions,
+            maxRepairAttempts,
+            progress,
+            currentIndex: 1,
+            totalCount: 1,
+            onSuccess: code => room.GeneratedCreationCodeCSharp = code,
+            ct);
+    }
+
+    public async Task<IReadOnlyList<PipelineTranspileResult>> TranspileProjectAsync(
+        ProjectIr project,
+        int maxRepairAttempts = 3,
+        IProgress<TranspileProgressEvent>? progress = null,
+        CancellationToken ct = default,
+        bool includeRoomCreationCode = false)
+    {
         var results = new List<PipelineTranspileResult>();
         var companionSources = new List<SourceFileInput>();
         var orderedObjects = OrderObjectsTopologically(project.Objects);
-        var total = project.Scripts.Count + orderedObjects.Count;
+        var roomsWithCreationCode = includeRoomCreationCode
+            ? project.Rooms.Where(r => BuildRoomCreationEvents(r).Count > 0).ToList()
+            : [];
+        var total = project.Scripts.Count + orderedObjects.Count + roomsWithCreationCode.Count;
         var index = 0;
 
         foreach (var script in project.Scripts)
@@ -178,14 +209,7 @@ public sealed class SelfHealingTranspilationPipeline
                 events[$"{ev.DisplayName} ({ev.GmlFileName})"] = ev.GmlCode;
             }
 
-            string? parentClassName = null;
-            if (!string.IsNullOrWhiteSpace(obj.ParentObjectName))
-            {
-                var parentObj = project.Objects.FirstOrDefault(
-                    o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
-                parentClassName = parentObj?.UnityClassName
-                    ?? CoordinateConverter.ToPascalCaseIdentifier(obj.ParentObjectName);
-            }
+            var parentClassName = ResolveParentClassName(obj, project);
 
             var req = new TranspileRequest(
                 obj.Name,
@@ -211,6 +235,42 @@ public sealed class SelfHealingTranspilationPipeline
             if (result.Success && !string.IsNullOrWhiteSpace(result.CSharpCode))
             {
                 companionSources.Add(new SourceFileInput($"{obj.UnityClassName}.cs", result.CSharpCode));
+            }
+        }
+
+        foreach (var room in roomsWithCreationCode)
+        {
+            ct.ThrowIfCancellationRequested();
+            index++;
+
+            var events = BuildRoomCreationEvents(room);
+            var className = ResolveRoomBootstrapperClassName(room);
+            room.UnityBootstrapperClassName = className;
+
+            var req = new TranspileRequest(
+                room.Name,
+                className,
+                "MonoBehaviour",
+                events,
+                GmlPromptBuilder.BuildProjectContextSummary(project),
+                IsScript: false);
+
+            var roomCompanions = BuildCompanionSources(project, room.Name, companionSources);
+            var result = await RunWithSelfHealingAsync(
+                req,
+                $"{className}.cs",
+                roomCompanions,
+                maxRepairAttempts,
+                progress,
+                index,
+                total,
+                code => room.GeneratedCreationCodeCSharp = code,
+                ct);
+
+            results.Add(result);
+            if (result.Success && !string.IsNullOrWhiteSpace(result.CSharpCode))
+            {
+                companionSources.Add(new SourceFileInput($"{className}.cs", result.CSharpCode));
             }
         }
 
@@ -307,11 +367,7 @@ public sealed class SelfHealingTranspilationPipeline
                 continue;
             }
 
-            var parentClass = string.IsNullOrWhiteSpace(otherObj.ParentObjectName)
-                ? "GmBehaviour"
-                : (project.Objects.FirstOrDefault(
-                       o => o.Name.Equals(otherObj.ParentObjectName, StringComparison.OrdinalIgnoreCase))?.UnityClassName
-                   ?? CoordinateConverter.ToPascalCaseIdentifier(otherObj.ParentObjectName));
+            var parentClass = ResolveParentClassName(otherObj, project) ?? "GmBehaviour";
 
             var stubCode = $$"""
                 using GmToUnity.Runtime;
@@ -325,6 +381,42 @@ public sealed class SelfHealingTranspilationPipeline
         }
 
         return merged.Values.ToList();
+    }
+
+    private static string? ResolveParentClassName(ObjectIr obj, ProjectIr project)
+    {
+        if (string.IsNullOrWhiteSpace(obj.ParentObjectName))
+        {
+            return null;
+        }
+
+        var parentObj = project.Objects.FirstOrDefault(
+            o => o.Name.Equals(obj.ParentObjectName, StringComparison.OrdinalIgnoreCase));
+        return parentObj?.UnityClassName;
+    }
+
+    private static string ResolveRoomBootstrapperClassName(RoomIr room) =>
+        string.IsNullOrWhiteSpace(room.UnityBootstrapperClassName)
+            ? $"{CoordinateConverter.ToPascalCaseIdentifier(room.Name)}RoomBootstrap"
+            : room.UnityBootstrapperClassName;
+
+    private static Dictionary<string, string> BuildRoomCreationEvents(RoomIr room)
+    {
+        var events = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(room.CreationCodeGml))
+        {
+            events["RoomCreationCode.gml"] = room.CreationCodeGml;
+        }
+
+        foreach (var inst in room.Layers.SelectMany(l => l.Instances))
+        {
+            if (!string.IsNullOrWhiteSpace(inst.CreationCodeGml))
+            {
+                events[$"Instance:{inst.InstanceName} ({inst.ObjectName})"] = inst.CreationCodeGml;
+            }
+        }
+
+        return events;
     }
 
     private async Task<PipelineTranspileResult> RunWithSelfHealingAsync(

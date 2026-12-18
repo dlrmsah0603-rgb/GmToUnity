@@ -49,8 +49,14 @@ public sealed class GmsProjectLoader
 
         var roomOrderLookup = BuildRoomOrderLookup(gmsProject);
 
-        foreach (var entry in gmsProject.Resources)
+        foreach (var entry in gmsProject.Resources ?? [])
         {
+            if (entry is null)
+            {
+                projectIr.Warnings.Add("Skipped a null resource entry in .yyp.");
+                continue;
+            }
+
             var resRef = entry.Id;
             if (resRef is null || string.IsNullOrWhiteSpace(resRef.Path))
             {
@@ -111,9 +117,10 @@ public sealed class GmsProjectLoader
     private static Dictionary<string, int> BuildRoomOrderLookup(GmsProject project)
     {
         var lookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < project.RoomOrderNodes.Count; i++)
+        var nodes = project.RoomOrderNodes ?? [];
+        for (var i = 0; i < nodes.Count; i++)
         {
-            var roomId = project.RoomOrderNodes[i].RoomId;
+            var roomId = nodes[i]?.RoomId;
             if (roomId is null)
             {
                 continue;
@@ -141,24 +148,57 @@ public sealed class GmsProjectLoader
         ProjectIr projectIr)
     {
         var json = File.ReadAllText(fullYyPath);
-        var gmsSprite = JsonSerializer.Deserialize<GmsSprite>(json, GmsJsonOptions.Default);
+        GmsSprite? gmsSprite;
+        try
+        {
+            gmsSprite = JsonSerializer.Deserialize<GmsSprite>(json, GmsJsonOptions.Default);
+        }
+        catch (JsonException ex)
+        {
+            projectIr.Warnings.Add($"Malformed JSON in sprite '{relativeYyPath}': {ex.Message}");
+            return;
+        }
+
         if (gmsSprite is null)
         {
             projectIr.Warnings.Add($"Failed to deserialize sprite '{relativeYyPath}'.");
             return;
         }
 
+        var spriteName = GmsSchemaHelper.ResolveName(gmsSprite.Name, gmsSprite.PercentName, fallbackName);
         var spriteDir = Path.GetDirectoryName(fullYyPath)!;
         var relativeDir = Path.GetDirectoryName(relativeYyPath)?.Replace('\\', '/') ?? string.Empty;
         var (originX, originY) = CoordinateConverter.ResolveSpriteOrigin(gmsSprite);
         var (pivotX, pivotY) = CoordinateConverter.GmsSpriteOriginToUnityPivot(originX, originY, gmsSprite.Width, gmsSprite.Height);
 
+        var bboxLeft = gmsSprite.BboxLeft ?? 0;
+        var bboxTop = gmsSprite.BboxTop ?? 0;
+        var bboxRight = gmsSprite.BboxRight ?? Math.Max(0, gmsSprite.Width - 1);
+        var bboxBottom = gmsSprite.BboxBottom ?? Math.Max(0, gmsSprite.Height - 1);
+
+        if (bboxRight < bboxLeft)
+        {
+            projectIr.Warnings.Add($"Sprite '{spriteName}' has inverted horizontal bbox ({bboxLeft}..{bboxRight}); clamping right edge.");
+            bboxRight = bboxLeft;
+        }
+
+        if (bboxBottom < bboxTop)
+        {
+            projectIr.Warnings.Add($"Sprite '{spriteName}' has inverted vertical bbox ({bboxTop}..{bboxBottom}); clamping bottom edge.");
+            bboxBottom = bboxTop;
+        }
+
+        var (colliderOffsetX, colliderOffsetY, colliderSizeX, colliderSizeY) =
+            CoordinateConverter.GmsSpriteBboxToUnityCollider(bboxLeft, bboxRight, bboxTop, bboxBottom, originX, originY, ppu);
+
         var spriteIr = new SpriteIr
         {
-            Name = GmsSchemaHelper.ResolveName(gmsSprite.Name, gmsSprite.PercentName, fallbackName),
+            Name = spriteName,
             SourceYyPath = relativeYyPath,
             Width = gmsSprite.Width,
             Height = gmsSprite.Height,
+            UnityWidth = gmsSprite.Width / ppu,
+            UnityHeight = gmsSprite.Height / ppu,
             PixelsPerUnit = ppu,
             OriginX = originX,
             OriginY = originY,
@@ -167,15 +207,24 @@ public sealed class GmsProjectLoader
             PlaybackSpeed = gmsSprite.Sequence?.PlaybackSpeed ?? 30f,
             PlaybackSpeedType = gmsSprite.Sequence?.PlaybackSpeedType ?? 0,
             BboxMode = gmsSprite.BboxMode,
-            BboxLeft = gmsSprite.BboxLeft,
-            BboxRight = gmsSprite.BboxRight,
-            BboxTop = gmsSprite.BboxTop,
-            BboxBottom = gmsSprite.BboxBottom,
+            BboxLeft = bboxLeft,
+            BboxRight = bboxRight,
+            BboxTop = bboxTop,
+            BboxBottom = bboxBottom,
+            ColliderOffsetX = colliderOffsetX,
+            ColliderOffsetY = colliderOffsetY,
+            ColliderSizeX = colliderSizeX,
+            ColliderSizeY = colliderSizeY,
             CollisionKind = gmsSprite.CollisionKind
         };
 
-        foreach (var frame in gmsSprite.Frames)
+        foreach (var frame in gmsSprite.Frames ?? [])
         {
+            if (frame is null)
+            {
+                continue;
+            }
+
             var frameId = GmsSchemaHelper.ResolveName(frame.Name, frame.PercentName);
             if (string.IsNullOrWhiteSpace(frameId))
             {
@@ -209,7 +258,17 @@ public sealed class GmsProjectLoader
         ProjectIr projectIr)
     {
         var json = File.ReadAllText(fullYyPath);
-        var gmsObject = JsonSerializer.Deserialize<GmsObject>(json, GmsJsonOptions.Default);
+        GmsObject? gmsObject;
+        try
+        {
+            gmsObject = JsonSerializer.Deserialize<GmsObject>(json, GmsJsonOptions.Default);
+        }
+        catch (JsonException ex)
+        {
+            projectIr.Warnings.Add($"Malformed JSON in object '{relativeYyPath}': {ex.Message}");
+            return;
+        }
+
         if (gmsObject is null)
         {
             projectIr.Warnings.Add($"Failed to deserialize object '{relativeYyPath}'.");
@@ -247,8 +306,13 @@ public sealed class GmsProjectLoader
             }
         };
 
-        foreach (var prop in gmsObject.Properties)
+        foreach (var prop in gmsObject.Properties ?? [])
         {
+            if (prop is null)
+            {
+                continue;
+            }
+
             objectIr.Properties.Add(new ObjectPropertyIr
             {
                 Name = prop.EffectiveName,
@@ -258,8 +322,13 @@ public sealed class GmsProjectLoader
         }
 
         var loadedGmlFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var ev in gmsObject.EventList)
+        foreach (var ev in gmsObject.EventList ?? [])
         {
+            if (ev is null)
+            {
+                continue;
+            }
+
             var (fileName, displayName) = GmsEventFileResolver.Resolve(ev);
             var fullGmlPath = Path.Combine(objectDir, fileName);
             var relGmlPath = string.IsNullOrEmpty(relativeDir) ? fileName : $"{relativeDir}/{fileName}";
@@ -325,7 +394,17 @@ public sealed class GmsProjectLoader
         ProjectIr projectIr)
     {
         var json = File.ReadAllText(fullYyPath);
-        var gmsRoom = JsonSerializer.Deserialize<GmsRoom>(json, GmsJsonOptions.Default);
+        GmsRoom? gmsRoom;
+        try
+        {
+            gmsRoom = JsonSerializer.Deserialize<GmsRoom>(json, GmsJsonOptions.Default);
+        }
+        catch (JsonException ex)
+        {
+            projectIr.Warnings.Add($"Malformed JSON in room '{relativeYyPath}': {ex.Message}");
+            return;
+        }
+
         if (gmsRoom is null)
         {
             projectIr.Warnings.Add($"Failed to deserialize room '{relativeYyPath}'.");
@@ -337,6 +416,17 @@ public sealed class GmsProjectLoader
         var relativeDir = Path.GetDirectoryName(relativeYyPath)?.Replace('\\', '/') ?? string.Empty;
         var width = gmsRoom.RoomSettings?.Width ?? 1366;
         var height = gmsRoom.RoomSettings?.Height ?? 768;
+        if (width <= 0)
+        {
+            projectIr.Warnings.Add($"Room '{roomName}' had non-positive width ({width}); defaulting to 1366.");
+            width = 1366;
+        }
+
+        if (height <= 0)
+        {
+            projectIr.Warnings.Add($"Room '{roomName}' had non-positive height ({height}); defaulting to 768.");
+            height = 768;
+        }
 
         var orderIndex = int.MaxValue;
         if (roomOrderLookup.TryGetValue(relativeYyPath, out var idxByPath))
@@ -357,7 +447,8 @@ public sealed class GmsProjectLoader
             Height = height,
             UnityWidth = width / ppu,
             UnityHeight = height / ppu,
-            Persistent = gmsRoom.RoomSettings?.Persistent ?? false
+            Persistent = gmsRoom.RoomSettings?.Persistent ?? false,
+            UnityBootstrapperClassName = $"{CoordinateConverter.ToPascalCaseIdentifier(roomName)}RoomBootstrap"
         };
 
         // Load RoomCreationCode if specified or present in directory
@@ -372,65 +463,159 @@ public sealed class GmsProjectLoader
             roomIr.CreationCodeGml = File.ReadAllText(creationCodeFull);
         }
 
-        foreach (var layer in gmsRoom.Layers)
+        foreach (var layer in gmsRoom.Layers ?? [])
         {
-            var layerIr = new RoomLayerIr
-            {
-                Name = layer.EffectiveName,
-                LayerType = layer.EffectiveLayerType,
-                Depth = layer.Depth,
-                SortingOrder = CoordinateConverter.GmsDepthToSortingOrder(layer.Depth),
-                Visible = layer.Visible,
-                Color = layer.Colour.HasValue ? CoordinateConverter.GmsAbgrToRgba(layer.Colour.Value) : null,
-                BackgroundSpriteName = NullIfEmpty(layer.SpriteId?.Name)
-            };
-
-            foreach (var inst in layer.Instances)
-            {
-                var instName = inst.EffectiveName;
-                var objName = inst.ObjectId?.Name ?? string.Empty;
-                var (unityX, unityY) = CoordinateConverter.GmsRoomToUnityPosition(inst.X, inst.Y, height, ppu);
-
-                string? instCodePath = null;
-                string? instCodeGml = null;
-                if (inst.HasCreationCode && !string.IsNullOrWhiteSpace(instName))
-                {
-                    var ccFileName = $"InstanceCreationCode_{instName}.gml";
-                    var ccFullPath = Path.Combine(roomDir, ccFileName);
-                    var ccRelPath = string.IsNullOrEmpty(relativeDir) ? ccFileName : $"{relativeDir}/{ccFileName}";
-                    if (File.Exists(ccFullPath))
-                    {
-                        instCodePath = ccRelPath;
-                        instCodeGml = File.ReadAllText(ccFullPath);
-                    }
-                    else
-                    {
-                        projectIr.Warnings.Add($"Missing instance creation code '{ccRelPath}' in room '{roomName}'.");
-                    }
-                }
-
-                layerIr.Instances.Add(new RoomInstanceIr
-                {
-                    InstanceName = instName,
-                    ObjectName = objName,
-                    GmsX = inst.X,
-                    GmsY = inst.Y,
-                    UnityX = unityX,
-                    UnityY = unityY,
-                    ScaleX = inst.ScaleX,
-                    ScaleY = inst.ScaleY,
-                    Rotation = inst.Rotation,
-                    Color = CoordinateConverter.GmsAbgrToRgba(inst.Colour),
-                    HasCreationCode = inst.HasCreationCode,
-                    CreationCodePath = instCodePath,
-                    CreationCodeGml = instCodeGml
-                });
-            }
-
-            roomIr.Layers.Add(layerIr);
+            ParseRoomLayer(layer, height, ppu, roomName, roomDir, relativeDir, projectIr, roomIr.Layers);
         }
 
         projectIr.Rooms.Add(roomIr);
+    }
+
+    private static void ParseRoomLayer(
+        GmsRoomLayer? layer,
+        int roomHeight,
+        float ppu,
+        string roomName,
+        string roomDir,
+        string relativeDir,
+        ProjectIr projectIr,
+        List<RoomLayerIr> targetLayers)
+    {
+        if (layer is null)
+        {
+            projectIr.Warnings.Add($"Skipped null layer entry in room '{roomName}'.");
+            return;
+        }
+
+        var layerType = layer.EffectiveLayerType;
+        var layerColor = layer.Colour.HasValue ? CoordinateConverter.GmsAbgrToRgba(layer.Colour.Value) : null;
+        var bgSpriteName = NullIfEmpty(layer.SpriteId?.Name);
+
+        var layerIr = new RoomLayerIr
+        {
+            Name = layer.EffectiveName,
+            LayerType = layerType,
+            Depth = layer.Depth,
+            SortingOrder = CoordinateConverter.GmsDepthToSortingOrder(layer.Depth),
+            Visible = layer.Visible,
+            Color = layerColor,
+            BackgroundSpriteName = bgSpriteName
+        };
+
+        if (layerType.Equals("GMRBackgroundLayer", StringComparison.OrdinalIgnoreCase))
+        {
+            layerIr.Background = new RoomBackgroundLayerIr
+            {
+                SpriteName = bgSpriteName,
+                Color = layerColor,
+                HTiled = layer.HTiled,
+                VTiled = layer.VTiled,
+                Stretch = layer.Stretch,
+                HSpeed = layer.HSpeed,
+                VSpeed = layer.VSpeed,
+                OffsetX = layer.X,
+                OffsetY = layer.Y,
+                AnimationFps = layer.AnimationFps,
+                AnimationSpeedType = layer.AnimationSpeedType
+            };
+        }
+        else if (layerType.Equals("GMRTileLayer", StringComparison.OrdinalIgnoreCase))
+        {
+            var (unityOffsetX, unityOffsetY) = CoordinateConverter.GmsRoomToUnityPosition(layer.X, layer.Y, roomHeight, ppu);
+            layerIr.TileMap = new RoomTileLayerIr
+            {
+                TilesetName = NullIfEmpty(layer.TilesetId?.Name),
+                OffsetX = layer.X,
+                OffsetY = layer.Y,
+                UnityOffsetX = unityOffsetX,
+                UnityOffsetY = unityOffsetY,
+                GridWidth = Math.Max(0, layer.Tiles?.SerialiseWidth ?? 0),
+                GridHeight = Math.Max(0, layer.Tiles?.SerialiseHeight ?? 0),
+                TileDataFormat = layer.Tiles?.TileDataFormat ?? 0,
+                TileData = layer.Tiles?.TileSerialiseData?.ToList() ?? [],
+                TileCompressedData = layer.Tiles?.TileCompressedData?.ToList() ?? []
+            };
+        }
+
+        foreach (var asset in layer.Assets ?? [])
+        {
+            if (asset is null)
+            {
+                continue;
+            }
+
+            var (assetUnityX, assetUnityY) = CoordinateConverter.GmsRoomToUnityPosition(asset.X, asset.Y, roomHeight, ppu);
+            layerIr.Assets.Add(new RoomAssetIr
+            {
+                Name = asset.EffectiveName,
+                AssetType = asset.EffectiveAssetType,
+                SpriteName = NullIfEmpty(asset.SpriteId?.Name),
+                GmsX = asset.X,
+                GmsY = asset.Y,
+                UnityX = assetUnityX,
+                UnityY = assetUnityY,
+                ScaleX = asset.ScaleX,
+                ScaleY = asset.ScaleY,
+                Rotation = asset.Rotation,
+                Color = CoordinateConverter.GmsAbgrToRgba(asset.Colour ?? 0xFFFFFFFFu),
+                HeadPosition = asset.HeadPosition,
+                AnimationSpeed = asset.AnimationSpeed
+            });
+        }
+
+        foreach (var inst in layer.Instances ?? [])
+        {
+            if (inst is null)
+            {
+                continue;
+            }
+
+            var instName = inst.EffectiveName;
+            var objName = inst.ObjectId?.Name ?? string.Empty;
+            var (unityX, unityY) = CoordinateConverter.GmsRoomToUnityPosition(inst.X, inst.Y, roomHeight, ppu);
+
+            string? instCodePath = null;
+            string? instCodeGml = null;
+            if (inst.HasCreationCode && !string.IsNullOrWhiteSpace(instName))
+            {
+                var ccFileName = $"InstanceCreationCode_{instName}.gml";
+                var ccFullPath = Path.Combine(roomDir, ccFileName);
+                var ccRelPath = string.IsNullOrEmpty(relativeDir) ? ccFileName : $"{relativeDir}/{ccFileName}";
+                if (File.Exists(ccFullPath))
+                {
+                    instCodePath = ccRelPath;
+                    instCodeGml = File.ReadAllText(ccFullPath);
+                }
+                else
+                {
+                    projectIr.Warnings.Add($"Missing instance creation code '{ccRelPath}' in room '{roomName}'.");
+                }
+            }
+
+            layerIr.Instances.Add(new RoomInstanceIr
+            {
+                InstanceName = instName,
+                ObjectName = objName,
+                GmsX = inst.X,
+                GmsY = inst.Y,
+                UnityX = unityX,
+                UnityY = unityY,
+                ScaleX = inst.ScaleX,
+                ScaleY = inst.ScaleY,
+                Rotation = inst.Rotation,
+                Color = CoordinateConverter.GmsAbgrToRgba(inst.Colour ?? 0xFFFFFFFFu),
+                HasCreationCode = inst.HasCreationCode,
+                CreationCodePath = instCodePath,
+                CreationCodeGml = instCodeGml
+            });
+        }
+
+        targetLayers.Add(layerIr);
+
+        foreach (var subLayer in layer.SubLayers ?? [])
+        {
+            ParseRoomLayer(subLayer, roomHeight, ppu, roomName, roomDir, relativeDir, projectIr, targetLayers);
+        }
     }
 
     private static void LoadScript(
@@ -440,7 +625,17 @@ public sealed class GmsProjectLoader
         ProjectIr projectIr)
     {
         var json = File.ReadAllText(fullYyPath);
-        var gmsScript = JsonSerializer.Deserialize<GmsScript>(json, GmsJsonOptions.Default);
+        GmsScript? gmsScript;
+        try
+        {
+            gmsScript = JsonSerializer.Deserialize<GmsScript>(json, GmsJsonOptions.Default);
+        }
+        catch (JsonException ex)
+        {
+            projectIr.Warnings.Add($"Malformed JSON in script '{relativeYyPath}': {ex.Message}");
+            return;
+        }
+
         if (gmsScript is null)
         {
             projectIr.Warnings.Add($"Failed to deserialize script '{relativeYyPath}'.");

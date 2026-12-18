@@ -56,6 +56,16 @@ namespace GmToUnity.EditorBridge
 
         public static void ImportFromAssetPath(string irAssetPath)
         {
+            if (EditorApplication.isCompiling)
+            {
+                Debug.LogWarning("[GmToUnity] Unity is still compiling scripts. Please wait until compilation finishes and retry import.");
+                EditorUtility.DisplayDialog(
+                    "GmToUnity Importer",
+                    "Unity is currently compiling scripts. Please wait for compilation to finish before importing.",
+                    "OK");
+                return;
+            }
+
             var fullIrPath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), irAssetPath));
             if (!File.Exists(fullIrPath))
             {
@@ -79,11 +89,10 @@ namespace GmToUnity.EditorBridge
 
             try
             {
-                AssetDatabase.StartAssetEditing();
-                var spriteLookup = ImportSprites(projectIr, packageAssetRoot);
-                AssetDatabase.StopAssetEditing();
-                AssetDatabase.Refresh();
+                // Ensure newly copied sprite PNGs and folders are registered in AssetDatabase before querying TextureImporter.
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
+                var spriteLookup = ImportSprites(projectIr, packageAssetRoot);
                 var prefabLookup = BuildPrefabs(projectIr, packageAssetRoot, spriteLookup);
                 var scenePaths = BuildScenes(projectIr, packageAssetRoot, prefabLookup);
 
@@ -102,7 +111,6 @@ namespace GmToUnity.EditorBridge
             }
             catch (Exception ex)
             {
-                AssetDatabase.StopAssetEditing();
                 Debug.LogException(ex);
                 EditorUtility.DisplayDialog("GmToUnity Import Failed", ex.Message, "OK");
             }
@@ -111,50 +119,74 @@ namespace GmToUnity.EditorBridge
         private static Dictionary<string, Sprite> ImportSprites(GmProjectIrDto ir, string packageAssetRoot)
         {
             var result = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
-            var spriteLookupByPath = new Dictionary<string, GmSpriteIrDto>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var spriteDto in ir.sprites)
+            var firstFramePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (ir.sprites == null)
             {
-                spriteLookupByPath[spriteDto.name] = spriteDto;
-                if (spriteDto.frames == null || spriteDto.frames.Count == 0)
-                {
-                    continue;
-                }
+                return result;
+            }
 
-                Sprite firstLoadedSprite = null;
-                foreach (var frame in spriteDto.frames)
+            // Pass 1: Batch TextureImporter configuration changes safely.
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (var spriteDto in ir.sprites)
                 {
-                    var frameAssetPath = string.Format("{0}/Sprites/{1}/{2}.png", packageAssetRoot, spriteDto.name, frame.frameId);
-                    var importer = AssetImporter.GetAtPath(frameAssetPath) as TextureImporter;
-                    if (importer == null)
+                    if (spriteDto == null || spriteDto.frames == null || spriteDto.frames.Count == 0)
                     {
                         continue;
                     }
 
-                    importer.textureType = TextureImporterType.Sprite;
-                    importer.spriteImportMode = SpriteImportMode.Single;
-                    importer.spritePixelsPerUnit = spriteDto.pixelsPerUnit > 0f
-                        ? spriteDto.pixelsPerUnit
-                        : (ir.options != null && ir.options.pixelsPerUnit > 0f ? ir.options.pixelsPerUnit : 32f);
-                    importer.filterMode = FilterMode.Point;
-                    importer.textureCompression = TextureImporterCompression.Uncompressed;
-
-                    var settings = new TextureImporterSettings();
-                    importer.ReadTextureSettings(settings);
-                    settings.spriteAlignment = (int)SpriteAlignment.Custom;
-                    settings.spritePivot = new Vector2(spriteDto.pivotX, spriteDto.pivotY);
-                    importer.SetTextureSettings(settings);
-                    importer.SaveAndReimport();
-
-                    if (firstLoadedSprite == null)
+                    foreach (var frame in spriteDto.frames)
                     {
-                        firstLoadedSprite = AssetDatabase.LoadAssetAtPath<Sprite>(frameAssetPath);
+                        if (frame == null || string.IsNullOrEmpty(frame.frameId))
+                        {
+                            continue;
+                        }
+
+                        var frameAssetPath = string.Format("{0}/Sprites/{1}/{2}.png", packageAssetRoot, spriteDto.name, frame.frameId);
+                        var importer = AssetImporter.GetAtPath(frameAssetPath) as TextureImporter;
+                        if (importer == null)
+                        {
+                            continue;
+                        }
+
+                        importer.textureType = TextureImporterType.Sprite;
+                        importer.spriteImportMode = SpriteImportMode.Single;
+                        importer.spritePixelsPerUnit = spriteDto.pixelsPerUnit > 0f
+                            ? spriteDto.pixelsPerUnit
+                            : (ir.options != null && ir.options.pixelsPerUnit > 0f ? ir.options.pixelsPerUnit : 32f);
+                        importer.filterMode = FilterMode.Point;
+                        importer.mipmapEnabled = false;
+                        importer.textureCompression = TextureImporterCompression.Uncompressed;
+
+                        var settings = new TextureImporterSettings();
+                        importer.ReadTextureSettings(settings);
+                        settings.spriteAlignment = (int)SpriteAlignment.Custom;
+                        settings.spritePivot = new Vector2(spriteDto.pivotX, spriteDto.pivotY);
+                        importer.SetTextureSettings(settings);
+                        importer.SaveAndReimport();
+
+                        if (!firstFramePaths.ContainsKey(spriteDto.name))
+                        {
+                            firstFramePaths[spriteDto.name] = frameAssetPath;
+                        }
                     }
                 }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
 
-                if (firstLoadedSprite != null)
+            // Pass 2: Synchronously refresh before loading generated Sprite sub-assets.
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            foreach (var kvp in firstFramePaths)
+            {
+                var loadedSprite = AssetDatabase.LoadAssetAtPath<Sprite>(kvp.Value);
+                if (loadedSprite != null)
                 {
-                    result[spriteDto.name] = firstLoadedSprite;
+                    result[kvp.Key] = loadedSprite;
                 }
             }
 
@@ -170,12 +202,23 @@ namespace GmToUnity.EditorBridge
             EnsureUnityFolderExists(prefabsFolder);
 
             var spriteDtos = new Dictionary<string, GmSpriteIrDto>(StringComparer.OrdinalIgnoreCase);
-            foreach (var s in ir.sprites)
+            if (ir.sprites != null)
             {
-                spriteDtos[s.name] = s;
+                foreach (var s in ir.sprites)
+                {
+                    if (s != null && !string.IsNullOrEmpty(s.name))
+                    {
+                        spriteDtos[s.name] = s;
+                    }
+                }
             }
 
             var prefabs = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
+            if (ir.objects == null)
+            {
+                return prefabs;
+            }
+
             foreach (var obj in ir.objects)
             {
                 var go = new GameObject(obj.name);
@@ -246,10 +289,15 @@ namespace GmToUnity.EditorBridge
                     }
 
                     var prefabAssetPath = string.Format("{0}/{1}.prefab", prefabsFolder, obj.name);
-                    var prefabAsset = PrefabUtility.SaveAsPrefabAsset(go, prefabAssetPath);
-                    if (prefabAsset != null)
+                    bool savedSuccess;
+                    var prefabAsset = PrefabUtility.SaveAsPrefabAsset(go, prefabAssetPath, out savedSuccess);
+                    if (savedSuccess && prefabAsset != null)
                     {
                         prefabs[obj.name] = prefabAsset;
+                    }
+                    else
+                    {
+                        Debug.LogError(string.Format("[GmToUnity] Failed to save prefab asset: {0}", prefabAssetPath));
                     }
                 }
                 finally
@@ -269,14 +317,24 @@ namespace GmToUnity.EditorBridge
             var scenesFolder = packageAssetRoot + "/Scenes";
             EnsureUnityFolderExists(scenesFolder);
 
+            var savedScenePaths = new List<string>();
+            var buildScenes = new List<EditorBuildSettingsScene>();
+            var buildScenePathSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (ir.rooms == null)
+            {
+                return savedScenePaths;
+            }
+
             var sortedRooms = new List<GmRoomIrDto>(ir.rooms);
             sortedRooms.Sort((a, b) => a.orderIndex.CompareTo(b.orderIndex));
 
-            var savedScenePaths = new List<string>();
-            var buildScenes = new List<EditorBuildSettingsScene>();
-
             foreach (var room in sortedRooms)
             {
+                if (room == null)
+                {
+                    continue;
+                }
+
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
                 // Configure orthographic 2D camera covering the GMS2 room bounds
@@ -289,47 +347,75 @@ namespace GmToUnity.EditorBridge
                 cam.backgroundColor = ResolveRoomBackgroundColor(room);
                 camGo.transform.position = new Vector3(room.unityWidth * 0.5f, room.unityHeight * 0.5f, -10f);
 
-                foreach (var layer in room.layers)
+                if (!string.IsNullOrEmpty(room.unityBootstrapperClassName))
                 {
-                    var layerGo = new GameObject(string.IsNullOrEmpty(layer.name) ? "Layer" : layer.name);
-                    layerGo.SetActive(layer.visible);
-
-                    foreach (var inst in layer.instances)
+                    var bootstrapType = ResolveGeneratedComponentType(room.unityBootstrapperClassName);
+                    if (bootstrapType != null)
                     {
-                        GameObject spawned = null;
-                        if (prefabLookup.TryGetValue(inst.objectName, out var prefab))
+                        var bootstrapGo = new GameObject(room.unityBootstrapperClassName);
+                        bootstrapGo.AddComponent(bootstrapType);
+                    }
+                }
+
+                if (room.layers != null)
+                {
+                    foreach (var layer in room.layers)
+                    {
+                        if (layer == null)
                         {
-                            spawned = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                            continue;
                         }
 
-                        if (spawned == null)
+                        var layerGo = new GameObject(string.IsNullOrEmpty(layer.name) ? "Layer" : layer.name);
+                        layerGo.SetActive(layer.visible);
+
+                        if (layer.instances == null)
                         {
-                            spawned = new GameObject(string.IsNullOrEmpty(inst.instanceName) ? inst.objectName : inst.instanceName);
-                        }
-                        else if (!string.IsNullOrEmpty(inst.instanceName))
-                        {
-                            spawned.name = inst.instanceName;
+                            continue;
                         }
 
-                        spawned.transform.SetParent(layerGo.transform, worldPositionStays: false);
-                        spawned.transform.position = new Vector3(inst.unityX, inst.unityY, 0f);
-                        spawned.transform.localScale = new Vector3(inst.scaleX, inst.scaleY, 1f);
-                        spawned.transform.localEulerAngles = new Vector3(0f, 0f, inst.rotation);
-
-                        var sr = spawned.GetComponent<SpriteRenderer>();
-                        if (sr != null)
+                        foreach (var inst in layer.instances)
                         {
-                            sr.sortingOrder = layer.sortingOrder;
-                            if (inst.color != null)
+                            if (inst == null)
                             {
-                                sr.color = inst.color.ToUnityColor();
+                                continue;
                             }
-                        }
 
-                        var gm = spawned.GetComponent<GmBehaviour>();
-                        if (gm != null)
-                        {
-                            gm.depth = layer.depth;
+                            GameObject spawned = null;
+                            if (!string.IsNullOrEmpty(inst.objectName) && prefabLookup.TryGetValue(inst.objectName, out var prefab))
+                            {
+                                spawned = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+                            }
+
+                            if (spawned == null)
+                            {
+                                spawned = new GameObject(string.IsNullOrEmpty(inst.instanceName) ? inst.objectName : inst.instanceName);
+                            }
+                            else if (!string.IsNullOrEmpty(inst.instanceName))
+                            {
+                                spawned.name = inst.instanceName;
+                            }
+
+                            spawned.transform.SetParent(layerGo.transform, worldPositionStays: false);
+                            spawned.transform.position = new Vector3(inst.unityX, inst.unityY, 0f);
+                            spawned.transform.localScale = new Vector3(inst.scaleX, inst.scaleY, 1f);
+                            spawned.transform.localEulerAngles = new Vector3(0f, 0f, inst.rotation);
+
+                            var sr = spawned.GetComponent<SpriteRenderer>();
+                            if (sr != null)
+                            {
+                                sr.sortingOrder = layer.sortingOrder;
+                                if (inst.color != null)
+                                {
+                                    sr.color = inst.color.ToUnityColor();
+                                }
+                            }
+
+                            var gm = spawned.GetComponent<GmBehaviour>();
+                            if (gm != null)
+                            {
+                                gm.depth = layer.depth;
+                            }
                         }
                     }
                 }
@@ -338,7 +424,10 @@ namespace GmToUnity.EditorBridge
                 if (EditorSceneManager.SaveScene(scene, sceneAssetPath))
                 {
                     savedScenePaths.Add(sceneAssetPath);
-                    buildScenes.Add(new EditorBuildSettingsScene(sceneAssetPath, true));
+                    if (buildScenePathSet.Add(sceneAssetPath))
+                    {
+                        buildScenes.Add(new EditorBuildSettingsScene(sceneAssetPath, true));
+                    }
                 }
             }
 
@@ -353,10 +442,12 @@ namespace GmToUnity.EditorBridge
         private static void ApplySpriteBboxToCollider(BoxCollider2D collider, GmSpriteIrDto sprite)
         {
             var ppu = sprite.pixelsPerUnit > 0f ? sprite.pixelsPerUnit : 32f;
-            var widthPx = Math.Max(1, sprite.bboxRight - sprite.bboxLeft + 1);
-            var heightPx = Math.Max(1, sprite.bboxBottom - sprite.bboxTop + 1);
-            var centerX = (sprite.bboxLeft + sprite.bboxRight + 1) * 0.5f;
-            var centerY = (sprite.bboxTop + sprite.bboxBottom + 1) * 0.5f;
+            var clampedRight = Math.Max(sprite.bboxLeft, sprite.bboxRight);
+            var clampedBottom = Math.Max(sprite.bboxTop, sprite.bboxBottom);
+            var widthPx = clampedRight - sprite.bboxLeft + 1;
+            var heightPx = clampedBottom - sprite.bboxTop + 1;
+            var centerX = (sprite.bboxLeft + clampedRight + 1) * 0.5f;
+            var centerY = (sprite.bboxTop + clampedBottom + 1) * 0.5f;
 
             collider.size = new Vector2(widthPx / ppu, heightPx / ppu);
             collider.offset = new Vector2((centerX - sprite.originX) / ppu, (sprite.originY - centerY) / ppu);
@@ -364,12 +455,16 @@ namespace GmToUnity.EditorBridge
 
         private static Color ResolveRoomBackgroundColor(GmRoomIrDto room)
         {
-            foreach (var layer in room.layers)
+            if (room.layers != null)
             {
-                if (string.Equals(layer.layerType, "GMRBackgroundLayer", StringComparison.OrdinalIgnoreCase) &&
-                    layer.color != null)
+                foreach (var layer in room.layers)
                 {
-                    return layer.color.ToUnityColor();
+                    if (layer != null &&
+                        string.Equals(layer.layerType, "GMRBackgroundLayer", StringComparison.OrdinalIgnoreCase) &&
+                        layer.color != null)
+                    {
+                        return layer.color.ToUnityColor();
+                    }
                 }
             }
 
@@ -386,8 +481,17 @@ namespace GmToUnity.EditorBridge
             var qualifiedName = "GmToUnity.Generated." + unityClassName;
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
-                var found = asm.GetType(qualifiedName, throwOnError: false);
-                if (found != null && typeof(MonoBehaviour).IsAssignableFrom(found))
+                Type found = null;
+                try
+                {
+                    found = asm.GetType(qualifiedName, throwOnError: false);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (found != null && !found.IsAbstract && typeof(MonoBehaviour).IsAssignableFrom(found))
                 {
                     return found;
                 }
