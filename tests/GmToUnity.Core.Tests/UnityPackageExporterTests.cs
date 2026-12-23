@@ -23,7 +23,7 @@ public class UnityPackageExporterTests
             Assert.Equal(3, result.SpritesCopied); // spr_player (2 frames) + spr_wall (1 frame)
             Assert.Equal(4, result.ScriptsWritten); // scr_movement + obj_entity + obj_player + obj_wall
             Assert.Equal(4, result.StubScriptsGenerated);
-            Assert.Equal(2, result.RuntimeFilesWritten);
+            Assert.Equal(5, result.RuntimeFilesWritten);
             Assert.Equal(2, result.EditorFilesWritten);
 
             // Verify exported structure
@@ -34,6 +34,9 @@ public class UnityPackageExporterTests
             Assert.True(File.Exists(Path.Combine(outDir, "Sprites", "spr_wall", "wall_0.png")));
             Assert.True(File.Exists(Path.Combine(outDir, "Runtime", "GmBehaviour.cs")));
             Assert.True(File.Exists(Path.Combine(outDir, "Runtime", "GmRuntime.cs")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Runtime", "GmAudioLibrary.cs")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Runtime", "GmPathComponent.cs")));
+            Assert.True(File.Exists(Path.Combine(outDir, "Runtime", "GmAnimCurveAsset.cs")));
             Assert.True(File.Exists(Path.Combine(outDir, "Editor", "GmToUnityIrModels.cs")));
             Assert.True(File.Exists(Path.Combine(outDir, "Editor", "GmToUnityImporter.cs")));
 

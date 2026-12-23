@@ -10,7 +10,7 @@ public enum LlmProviderKind
 public sealed class LlmProviderSettings
 {
     public const string DefaultGeminiEndpoint = "https://generativelanguage.googleapis.com/v1beta";
-    public const string DefaultGeminiModel = "gemini-3.5-flash";
+    public const string DefaultGeminiModel = "gemini-helium";
     public const string DefaultOpenAiEndpoint = "http://localhost:11434/v1/chat/completions";
     public const string DefaultOpenAiModel = "qwen2.5-coder:14b";
     public const string DefaultMockModel = "mock-dry-run";

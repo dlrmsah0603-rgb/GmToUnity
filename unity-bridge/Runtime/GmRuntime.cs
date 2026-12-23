@@ -270,12 +270,346 @@ namespace GmToUnity.Runtime
             return nearest;
         }
 
+        private sealed class RegisteredSound
+        {
+            public AudioClip Clip { get; }
+            public float DefaultVolume { get; }
+
+            public RegisteredSound(AudioClip clip, float defaultVolume)
+            {
+                Clip = clip;
+                DefaultVolume = Mathf.Clamp01(defaultVolume);
+            }
+        }
+
+        private static readonly Dictionary<string, RegisteredSound> SoundRegistry = new(StringComparer.OrdinalIgnoreCase);
+        private static AudioSource? _sharedAudioSource;
+
+        public static void RegisterSound(string soundName, AudioClip? clip, float defaultVolume = 1f)
+        {
+            if (string.IsNullOrWhiteSpace(soundName) || clip == null)
+            {
+                return;
+            }
+
+            SoundRegistry[soundName] = new RegisteredSound(clip, defaultVolume);
+        }
+
+        public static AudioClip? GetSound(string soundName)
+        {
+            if (string.IsNullOrWhiteSpace(soundName))
+            {
+                return null;
+            }
+
+            return SoundRegistry.TryGetValue(soundName, out var entry) ? entry.Clip : null;
+        }
+
+        public static void ClearSounds()
+        {
+            SoundRegistry.Clear();
+        }
+
         public static void AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)
         {
             if (source != null && clip != null)
             {
                 source.PlayOneShot(clip, Mathf.Clamp01(volume));
             }
+        }
+
+        public static void AudioPlaySound(string soundName, float volume = 1f, bool loop = false)
+        {
+            if (string.IsNullOrWhiteSpace(soundName) || !SoundRegistry.TryGetValue(soundName, out var entry) || entry.Clip == null)
+            {
+                return;
+            }
+
+            var source = EnsureSharedAudioSource();
+            var effectiveVolume = Mathf.Clamp01(volume * entry.DefaultVolume);
+            if (loop)
+            {
+                source.clip = entry.Clip;
+                source.volume = effectiveVolume;
+                source.loop = true;
+                source.Play();
+            }
+            else
+            {
+                source.PlayOneShot(entry.Clip, effectiveVolume);
+            }
+        }
+
+        public static void AudioStopAll()
+        {
+            if (_sharedAudioSource != null)
+            {
+                _sharedAudioSource.Stop();
+            }
+        }
+
+        private static AudioSource EnsureSharedAudioSource()
+        {
+            if (_sharedAudioSource != null)
+            {
+                return _sharedAudioSource;
+            }
+
+            var host = new GameObject("GmRuntimeAudio");
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            var source = host.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            _sharedAudioSource = source;
+            return source;
+        }
+
+        // --- Draw / Immediate-Mode Text (call inside OnGUI) ---
+
+        public static Color DrawColor { get; private set; } = Color.white;
+
+        public static void DrawSetColor(Color color)
+        {
+            DrawColor = new Color(color.r, color.g, color.b, DrawColor.a);
+        }
+
+        public static void DrawSetAlpha(float alpha)
+        {
+            DrawColor = new Color(DrawColor.r, DrawColor.g, DrawColor.b, Mathf.Clamp01(alpha));
+        }
+
+        public static void DrawText(float screenX, float screenY, string? text)
+        {
+            var previousColor = GUI.color;
+            GUI.color = DrawColor;
+            GUI.Label(new Rect(screenX, screenY, 1000f, 40f), text ?? string.Empty);
+            GUI.color = previousColor;
+        }
+
+        public static void DrawText(float screenX, float screenY, object? value) =>
+            DrawText(screenX, screenY, value != null ? value.ToString() : string.Empty);
+
+        // --- Data Structures: ds_list ---
+
+        public static List<object?> DsListCreate() => new List<object?>();
+
+        public static List<T> DsListCreate<T>() => new List<T>();
+
+        public static void DsListAdd<T>(List<T>? list, params T[] values)
+        {
+            if (list == null || values == null)
+            {
+                return;
+            }
+
+            list.AddRange(values);
+        }
+
+        public static T DsListFindValue<T>(List<T>? list, int index, T defaultValue = default!)
+        {
+            if (list == null || index < 0 || index >= list.Count)
+            {
+                return defaultValue;
+            }
+
+            return list[index];
+        }
+
+        public static int DsListFindIndex<T>(List<T>? list, T value) =>
+            list == null ? -1 : list.IndexOf(value);
+
+        public static int DsListSize<T>(List<T>? list) => list?.Count ?? 0;
+
+        public static void DsListDelete<T>(List<T>? list, int index)
+        {
+            if (list != null && index >= 0 && index < list.Count)
+            {
+                list.RemoveAt(index);
+            }
+        }
+
+        public static void DsListClear<T>(List<T>? list) => list?.Clear();
+
+        public static void DsListDestroy<T>(List<T>? list) => list?.Clear();
+
+        // --- Data Structures: ds_map ---
+
+        public static Dictionary<string, object?> DsMapCreate() =>
+            new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        public static Dictionary<TKey, TValue> DsMapCreate<TKey, TValue>() where TKey : notnull =>
+            new Dictionary<TKey, TValue>();
+
+        public static void DsMapSet<TKey, TValue>(Dictionary<TKey, TValue>? map, TKey key, TValue value) where TKey : notnull
+        {
+            if (map != null)
+            {
+                map[key] = value;
+            }
+        }
+
+        public static TValue DsMapFindValue<TKey, TValue>(Dictionary<TKey, TValue>? map, TKey key, TValue defaultValue = default!) where TKey : notnull
+        {
+            if (map != null && map.TryGetValue(key, out var found))
+            {
+                return found;
+            }
+
+            return defaultValue;
+        }
+
+        public static bool DsMapExists<TKey, TValue>(Dictionary<TKey, TValue>? map, TKey key) where TKey : notnull =>
+            map != null && map.ContainsKey(key);
+
+        public static void DsMapDelete<TKey, TValue>(Dictionary<TKey, TValue>? map, TKey key) where TKey : notnull
+        {
+            if (map != null)
+            {
+                map.Remove(key);
+            }
+        }
+
+        public static int DsMapSize<TKey, TValue>(Dictionary<TKey, TValue>? map) where TKey : notnull =>
+            map?.Count ?? 0;
+
+        public static void DsMapClear<TKey, TValue>(Dictionary<TKey, TValue>? map) where TKey : notnull =>
+            map?.Clear();
+
+        public static void DsMapDestroy<TKey, TValue>(Dictionary<TKey, TValue>? map) where TKey : notnull =>
+            map?.Clear();
+
+        // --- Camera / View (view_camera, camera_get_view_*, camera_set_view_*) ---
+
+        private static readonly Dictionary<int, Camera> ViewCameras = new Dictionary<int, Camera>();
+
+        public static void RegisterViewCamera(int index, Camera? camera)
+        {
+            if (camera == null)
+            {
+                ViewCameras.Remove(index);
+                return;
+            }
+
+            ViewCameras[index] = camera;
+        }
+
+        public static Camera? ViewCamera(int index = 0)
+        {
+            if (ViewCameras.TryGetValue(index, out var cam) && cam != null)
+            {
+                return cam;
+            }
+
+            return Camera.main;
+        }
+
+        public static float CameraGetViewWidth(Camera? camera = null)
+        {
+            var cam = camera ?? Camera.main;
+            return cam == null ? 0f : cam.orthographicSize * 2f * cam.aspect;
+        }
+
+        public static float CameraGetViewHeight(Camera? camera = null)
+        {
+            var cam = camera ?? Camera.main;
+            return cam == null ? 0f : cam.orthographicSize * 2f;
+        }
+
+        public static float CameraGetViewX(Camera? camera = null)
+        {
+            var cam = camera ?? Camera.main;
+            return cam == null ? 0f : cam.transform.position.x - (CameraGetViewWidth(cam) * 0.5f);
+        }
+
+        public static float CameraGetViewY(Camera? camera = null)
+        {
+            var cam = camera ?? Camera.main;
+            return cam == null ? 0f : cam.transform.position.y - (CameraGetViewHeight(cam) * 0.5f);
+        }
+
+        public static void CameraSetViewPos(Camera? camera, float viewX, float viewY)
+        {
+            var cam = camera ?? Camera.main;
+            if (cam == null)
+            {
+                return;
+            }
+
+            var pos = cam.transform.position;
+            cam.transform.position = new Vector3(
+                viewX + (CameraGetViewWidth(cam) * 0.5f),
+                viewY + (CameraGetViewHeight(cam) * 0.5f),
+                pos.z);
+        }
+
+        public static void CameraSetViewSize(Camera? camera, float width, float height)
+        {
+            var cam = camera ?? Camera.main;
+            if (cam == null || height <= 0f)
+            {
+                return;
+            }
+
+            cam.orthographicSize = height * 0.5f;
+            if (width > 0f)
+            {
+                cam.aspect = width / height;
+            }
+        }
+
+        // --- Animation Curves (animcurve_get, animcurve_channel_evaluate) ---
+
+        private static readonly Dictionary<string, GmAnimCurveAsset> AnimCurveRegistry = new(StringComparer.OrdinalIgnoreCase);
+
+        public static void RegisterAnimCurve(string curveName, GmAnimCurveAsset? asset)
+        {
+            if (string.IsNullOrWhiteSpace(curveName) || asset == null)
+            {
+                return;
+            }
+
+            AnimCurveRegistry[curveName] = asset;
+        }
+
+        public static GmAnimCurveAsset? GetAnimCurve(string curveName)
+        {
+            if (string.IsNullOrWhiteSpace(curveName))
+            {
+                return null;
+            }
+
+            return AnimCurveRegistry.TryGetValue(curveName, out var asset) ? asset : null;
+        }
+
+        public static void ClearAnimCurves()
+        {
+            AnimCurveRegistry.Clear();
+        }
+
+        public static float AnimCurveChannelEvaluate(AnimationCurve? curve, float position)
+        {
+            return curve != null ? curve.Evaluate(Mathf.Clamp01(position)) : 0f;
+        }
+
+        public static float AnimCurveChannelEvaluate(GmAnimCurveAsset? curveAsset, string channelName, float position)
+        {
+            return curveAsset != null ? curveAsset.Evaluate(channelName, position) : 0f;
+        }
+
+        public static float AnimCurveChannelEvaluate(GmAnimCurveAsset? curveAsset, int channelIndex, float position)
+        {
+            return curveAsset != null ? curveAsset.Evaluate(channelIndex, position) : 0f;
+        }
+
+        public static float AnimCurveChannelEvaluate(string curveName, string channelName, float position)
+        {
+            var asset = GetAnimCurve(curveName);
+            return asset != null ? asset.Evaluate(channelName, position) : 0f;
+        }
+
+        public static float AnimCurveChannelEvaluate(string curveName, int channelIndex, float position)
+        {
+            var asset = GetAnimCurve(curveName);
+            return asset != null ? asset.Evaluate(channelIndex, position) : 0f;
         }
     }
 }

@@ -142,8 +142,11 @@ public partial class TranspileProgressViewModel : ObservableObject
                 includeRoomCreationCode: true);
 
             var passed = results.Count(r => r.Success);
-            StatusMessage = $"Transpiled {passed}/{results.Count} resources successfully.";
-            AddLog($"Batch transpilation complete: {passed}/{results.Count} passed Roslyn verification.");
+            var cachedCount = results.Count(r => r.FromCache);
+            StatusMessage = cachedCount > 0
+                ? $"Transpiled {passed}/{results.Count} resources ({cachedCount} cached)."
+                : $"Transpiled {passed}/{results.Count} resources successfully.";
+            AddLog($"Batch transpilation complete: {passed}/{results.Count} passed Roslyn verification ({cachedCount} cached).");
 
             if (_explorer.SelectedObject is not null)
             {
@@ -220,7 +223,11 @@ public partial class TranspileProgressViewModel : ObservableObject
             var llmSettings = _settings.BuildLlmProviderSettings();
             var transpiler = LlmTranspilerFactory.Create(llmSettings);
             var validator = _settings.CreateValidator();
-            var pipeline = new SelfHealingTranspilationPipeline(transpiler, validator);
+            var currentProject = _getCurrentProject();
+            ITranspilationCache? cache = !string.IsNullOrWhiteSpace(currentProject?.SourceRootDir)
+                ? FileTranspilationCache.CreateForProject(currentProject.SourceRootDir)
+                : null;
+            var pipeline = new SelfHealingTranspilationPipeline(transpiler, validator, cache);
 
             var progress = new Progress<TranspileProgressEvent>(ev =>
             {

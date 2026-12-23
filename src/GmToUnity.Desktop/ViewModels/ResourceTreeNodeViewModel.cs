@@ -10,6 +10,11 @@ public enum ResourceNodeKind
     Object,
     Room,
     Script,
+    Sound,
+    Tileset,
+    Font,
+    Path,
+    Shader,
     Other
 }
 
@@ -23,6 +28,11 @@ public sealed class ResourceTreeNodeViewModel
     public ObjectIr? GmsObject { get; init; }
     public RoomIr? Room { get; init; }
     public ScriptIr? Script { get; init; }
+    public SoundIr? Sound { get; init; }
+    public TilesetIr? Tileset { get; init; }
+    public FontIr? Font { get; init; }
+    public PathIr? Path { get; init; }
+    public ShaderIr? Shader { get; init; }
     public ResourceStubIr? Stub { get; init; }
     public ObservableCollection<ResourceTreeNodeViewModel> Children { get; } = [];
 }

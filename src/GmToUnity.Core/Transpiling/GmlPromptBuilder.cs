@@ -36,12 +36,16 @@ public static class GmlPromptBuilder
         6. Available `GmBehaviour` & `GmRuntime` APIs:
            - `GmBehaviour` lifecycle overrides (`protected virtual`): `OnCreate()`, `OnBeginStep()`, `OnStep()`, `OnEndStep()`, `OnAlarm(int index)`, `OnDestroyEvent()`, `OnGmCollision(GmBehaviour other)`, `DrawSelf()`.
            - `GmBehaviour` fields/properties: `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`, `gravity_direction`, `image_xscale`, `image_yscale`, `image_angle`, `image_alpha`, `image_index`, `image_speed`, `visible`, `solid`, `persistent`, `depth`, `alarm[0..11]`.
-           - `GmBehaviour` public methods (usable from both Object subclasses and static Scripts): `PlaceMeeting<T>(float x, float y)`, `InstanceCreateLayer<T>(float x, float y, string layer = "Instances")`, `InstanceCreateDepth<T>(float x, float y, int depth)`, `InstanceDestroy()`, `SetVelocity(Vector2)`, `GetVelocity()`.
+           - `GmBehaviour` public methods (usable from both Object subclasses and static Scripts): `PlaceMeeting<T>(float x, float y)`, `InstanceCreateLayer<T>(float x, float y, string layer = "Instances")`, `InstanceCreateDepth<T>(float x, float y, int depth)`, `InstanceDestroy()`, `SetVelocity(Vector2)`, `GetVelocity()`, `DistanceToPoint(float x, float y)`, `DistanceToObject<T>()`, `DistanceToObject(GmBehaviour? other)`, `MoveTowardsPoint(float x, float y, float speed)`, `MotionSet(float dirDeg, float speed)`, `MotionAdd(float dirDeg, float speed)`.
            - `GmRuntime` helpers:
              * Input: `GmRuntime.KeyboardCheck(KeyCode)`, `GmRuntime.KeyboardCheckPressed(KeyCode)`, `GmRuntime.KeyboardCheckReleased(KeyCode)`, `GmRuntime.MouseCheckButton(int)`, `GmRuntime.MouseCheckButtonPressed(int)`, `GmRuntime.MouseCheckButtonReleased(int)`, `GmRuntime.VkLeft`, `GmRuntime.VkRight`, `GmRuntime.VkUp`, `GmRuntime.VkDown`, `GmRuntime.VkSpace`, `GmRuntime.VkEnter`, `GmRuntime.VkEscape`, `GmRuntime.VkShift`, `GmRuntime.VkControl`, `GmRuntime.VkAlt`.
              * Math & RNG: `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDistance(float x1, float y1, float x2, float y2)`, `GmRuntime.PointDirection(float x1, float y1, float x2, float y2)`, `GmRuntime.LengthDirX(float len, float dirDeg)`, `GmRuntime.LengthDirY(float len, float dirDeg)`, `GmRuntime.RandomRange(float min, float max)`, `GmRuntime.IRandomRange(int minInclusive, int maxInclusive)`, `GmRuntime.Choose<T>(params T[] items)`.
              * Globals & Rooms: `GmRuntime.SetGlobal(string key, object? value)`, `GmRuntime.GetGlobal<T>(string key, T defaultValue = default!)`, `GmRuntime.RoomGoto(string sceneName)`, `GmRuntime.RoomRestart()`, `GmRuntime.RoomGotoNext()`.
-             * Instances & Audio: `GmRuntime.InstanceExists<T>()`, `GmRuntime.InstanceNumber<T>()`, `GmRuntime.InstanceNearest<T>(float x, float y)`, `GmRuntime.AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)`.
+             * Instances & Audio: `GmRuntime.InstanceExists<T>()`, `GmRuntime.InstanceNumber<T>()`, `GmRuntime.InstanceNearest<T>(float x, float y)`, `GmRuntime.AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)`, `GmRuntime.AudioPlaySound(string soundName, float volume = 1f, bool loop = false)`, `GmRuntime.AudioStopAll()`, `GmRuntime.GetSound(string soundName)`.
+             * Draw & Text (inside `OnGUI()`): `GmRuntime.DrawSetColor(Color)`, `GmRuntime.DrawSetAlpha(float)`, `GmRuntime.DrawText(float screenX, float screenY, string? text)`.
+             * Data Structures (`ds_list` / `ds_map`): `GmRuntime.DsListCreate<T>()`, `GmRuntime.DsListAdd`, `GmRuntime.DsListFindValue`, `GmRuntime.DsListFindIndex`, `GmRuntime.DsListSize`, `GmRuntime.DsListDelete`, `GmRuntime.DsListClear`, `GmRuntime.DsListDestroy`, `GmRuntime.DsMapCreate()`, `GmRuntime.DsMapCreate<TKey, TValue>()`, `GmRuntime.DsMapSet`, `GmRuntime.DsMapFindValue`, `GmRuntime.DsMapExists`, `GmRuntime.DsMapDelete`, `GmRuntime.DsMapSize`, `GmRuntime.DsMapClear`, `GmRuntime.DsMapDestroy`.
+             * Camera / View (`view_camera`): `GmRuntime.ViewCamera(int index = 0)`, `GmRuntime.CameraGetViewX(Camera?)`, `GmRuntime.CameraGetViewY(Camera?)`, `GmRuntime.CameraGetViewWidth(Camera?)`, `GmRuntime.CameraGetViewHeight(Camera?)`, `GmRuntime.CameraSetViewPos(Camera?, float x, float y)`, `GmRuntime.CameraSetViewSize(Camera?, float width, float height)`.
+             * Animation Curves (`animcurve_channel_evaluate`): `GmRuntime.AnimCurveChannelEvaluate(GmAnimCurveAsset? asset, string channelName, float pos)`, `GmRuntime.AnimCurveChannelEvaluate(GmAnimCurveAsset? asset, int channelIndex, float pos)`, `GmRuntime.AnimCurveChannelEvaluate(string curveName, string channelName, float pos)`, `GmRuntime.AnimCurveChannelEvaluate(string curveName, int channelIndex, float pos)`, `GmRuntime.AnimCurveChannelEvaluate(AnimationCurve? curve, float pos)`, `GmRuntime.GetAnimCurve(string curveName)`.
         7. COORDINATE SYSTEM & UNITS (CRITICAL):
            - GMS2 uses a **Y-Down pixel** coordinate system; Unity uses **Y-Up world units** scaled by the project's `PPU` (Pixels Per Unit, given in Project Symbol Context; default `32f`).
            - ALWAYS divide pixel offsets, distances, speeds, and grid steps by `PPU` (e.g. `const float Ppu = 32f;` or the exact project PPU).
@@ -156,6 +160,109 @@ public static class GmlPromptBuilder
             sb.AppendLine("Rooms (Unity Scene names): " + string.Join(", ", project.Rooms.Select(r => r.Name)));
         }
 
+        if (project.Sounds.Count > 0)
+        {
+            sb.AppendLine("Sounds (use with GmRuntime.AudioPlaySound(\"<name>\")): " + string.Join(", ", project.Sounds.Select(s => s.Name)));
+        }
+
+        if (project.Paths.Count > 0)
+        {
+            sb.AppendLine("Paths: " + string.Join(", ", project.Paths.Select(p => p.Name)));
+        }
+
+        if (project.AnimCurves.Count > 0)
+        {
+            sb.AppendLine("AnimCurves (use with GmRuntime.AnimCurveChannelEvaluate): " + string.Join(", ", project.AnimCurves.Select(c => c.Name)));
+        }
+
+        if (project.Sequences.Count > 0)
+        {
+            sb.AppendLine("Sequences: " + string.Join(", ", project.Sequences.Select(s => s.Name)));
+        }
+
+        if (project.Shaders.Count > 0)
+        {
+            sb.AppendLine("Shaders: " + string.Join(", ", project.Shaders.Select(s => s.Name)));
+        }
+
         return sb.ToString().TrimEnd();
+    }
+
+    public static string BuildShaderSystemPrompt() => """
+        You are an expert GameMaker Studio 2 (GLSL ES) to Unity ShaderLab / HLSL (.shader) transpiler.
+        Convert the supplied GMS2 vertex (.vsh) and fragment (.fsh) GLSL ES shaders into a single valid Unity 2D Sprite-compatible ShaderLab/HLSL `.shader` file.
+
+        REQUIRED STRUCTURE:
+        1. Declare `Shader "GmToUnity/<ResourceName>"` at the top.
+        2. Include a `Properties` block with `[PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}`, `_Color ("Tint", Color) = (1,1,1,1)`, and any custom GLSL uniforms mapped to Unity ShaderLab properties.
+        3. Include a `SubShader` block with 2D transparent tags (`"Queue"="Transparent"`, `"RenderType"="Transparent"`, `Cull Off`, `Lighting Off`, `ZWrite Off`, `Blend SrcAlpha OneMinusSrcAlpha`).
+        4. Include a `Pass` block containing a matched `CGPROGRAM`...`ENDCG` (or `HLSLPROGRAM`...`ENDHLSL`) block with `#pragma vertex vert` and `#pragma fragment frag`.
+        5. Map GMS2 GLSL ES symbols to Unity HLSL/CG:
+           - `in_Position` -> `float4 vertex : POSITION`
+           - `in_Colour` -> `float4 color : COLOR`
+           - `in_TextureCoord` -> `float2 texcoord : TEXCOORD0`
+           - `gm_Matrices[MATRIX_WORLD_VIEW_PROJECTION]` -> `UnityObjectToClipPos(...)`
+           - `gm_BaseTexture` -> `_MainTex`
+           - `texture2D(gm_BaseTexture, uv)` -> `tex2D(_MainTex, uv)`
+           - `vec2`/`vec3`/`vec4` -> `float2`/`float3`/`float4`, `mix` -> `lerp`, `fract` -> `frac`, `mod` -> `fmod`
+           - `gl_FragColor = ...;` -> `return ...;` (with `: SV_Target`)
+
+        OUTPUT FORMAT:
+        Return ONLY valid JSON matching this exact schema (place the full `.shader` text in `csharpCode`):
+        {
+          "csharpCode": "<complete Unity .shader file>",
+          "requiredComponents": [],
+          "notes": ["optional conversion notes"]
+        }
+        """;
+
+    public static string BuildShaderUserPrompt(TranspileRequest request)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Target GMS2 Shader: {request.ResourceName}");
+        sb.AppendLine($"Unity Shader Name:  {request.UnityClassName}");
+        sb.AppendLine();
+        sb.AppendLine("=== GMS2 GLSL ES Sources ===");
+        if (request.EventsGml.Count == 0)
+        {
+            sb.AppendLine("// No .vsh/.fsh source provided; generate a standard 2D sprite passthrough Unity shader.");
+        }
+        else
+        {
+            foreach (var (fileName, source) in request.EventsGml)
+            {
+                sb.AppendLine($"--- {fileName} ---");
+                sb.AppendLine(source);
+                sb.AppendLine();
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    public static string BuildShaderRepairPrompt(
+        TranspileRequest originalRequest,
+        string previousShaderCode,
+        IReadOnlyList<ValidationDiagnostic> diagnostics)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(BuildShaderUserPrompt(originalRequest));
+        sb.AppendLine("=== Previous Generated Unity .shader (FAILED Structure Validation) ===");
+        var lines = previousShaderCode.Replace("\r\n", "\n").Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            sb.AppendLine($"{i + 1,4}: {lines[i]}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("=== Shader Structure Diagnostics ===");
+        foreach (var diag in diagnostics)
+        {
+            sb.AppendLine($"- [{diag.Id}] ({diag.Severity}) Line {diag.Line}: {diag.Message}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Fix ALL structural errors above and return ONLY valid JSON matching {\"csharpCode\": \"...\", \"requiredComponents\": [], \"notes\": [...]}.");
+        return sb.ToString();
     }
 }

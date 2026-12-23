@@ -2,6 +2,7 @@ using System.Globalization;
 using GmToUnity.Core.Exporting;
 using GmToUnity.Core.Models.IR;
 using GmToUnity.Core.Parsing;
+using GmToUnity.Core.Security;
 using GmToUnity.Core.Transpiling;
 using GmToUnity.Core.Validation;
 
@@ -27,6 +28,8 @@ internal static class Program
         bool runTranspile = false;
         bool includeStubs = true;
         bool includeRoomCode = true;
+        bool useCache = true;
+        string? cacheFilePath = null;
         string providerArg = "gemini";
         string? endpointArg = null;
         string? modelArg = null;
@@ -61,6 +64,14 @@ internal static class Program
             else if (arg.Equals("--no-room-code", StringComparison.OrdinalIgnoreCase))
             {
                 includeRoomCode = false;
+            }
+            else if (arg.Equals("--no-cache", StringComparison.OrdinalIgnoreCase))
+            {
+                useCache = false;
+            }
+            else if (arg.Equals("--cache-file", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadArgValue(args, ref i, "--cache-file", out cacheFilePath)) return 1;
             }
             else if (arg.Equals("--provider", StringComparison.OrdinalIgnoreCase))
             {
@@ -136,6 +147,13 @@ internal static class Program
             Console.WriteLine($"Objects:      {projectIr.Objects.Count} ({totalEvents} events)");
             Console.WriteLine($"Rooms:        {projectIr.Rooms.Count} ({totalInstances} instances)");
             Console.WriteLine($"Scripts:      {projectIr.Scripts.Count}");
+            Console.WriteLine($"Sounds:       {projectIr.Sounds.Count}");
+            Console.WriteLine($"Tilesets:     {projectIr.Tilesets.Count}");
+            Console.WriteLine($"Fonts:        {projectIr.Fonts.Count}");
+            Console.WriteLine($"Paths:        {projectIr.Paths.Count}");
+            Console.WriteLine($"Shaders:      {projectIr.Shaders.Count}");
+            Console.WriteLine($"AnimCurves:   {projectIr.AnimCurves.Count}");
+            Console.WriteLine($"Sequences:    {projectIr.Sequences.Count}");
             Console.WriteLine($"Other Stubs:  {projectIr.OtherResources.Count}");
             Console.WriteLine($"Dependencies: {projectIr.Dependencies.Nodes.Count} nodes, {projectIr.Dependencies.Edges.Count} edges");
             Console.WriteLine($"Warnings:     {projectIr.Warnings.Count}");
@@ -156,19 +174,30 @@ internal static class Program
                     UnityManagedDllDirectory = unityManagedDir
                 });
 
-                var pipeline = new SelfHealingTranspilationPipeline(transpiler, validator);
+                ITranspilationCache? cache = null;
+                if (useCache)
+                {
+                    var effectiveCachePath = !string.IsNullOrWhiteSpace(cacheFilePath)
+                        ? cacheFilePath
+                        : FileTranspilationCache.GetDefaultCachePath(projectIr.SourceRootDir);
+                    cache = new FileTranspilationCache(effectiveCachePath);
+                }
+
+                var pipeline = new SelfHealingTranspilationPipeline(transpiler, validator, cache);
                 var progress = new Progress<TranspileProgressEvent>(e => Console.WriteLine(e.Message));
 
                 Console.WriteLine();
-                Console.WriteLine($"Starting transpilation with {transpiler.ProviderName} (Model: {settings.ModelName}, MaxRetries: {settings.MaxRepairAttempts})...");
+                Console.WriteLine($"Starting transpilation with {transpiler.ProviderName} (Model: {settings.ModelName}, MaxRetries: {settings.MaxRepairAttempts}, Cache: {(useCache ? "on" : "off")})...");
 
                 var results = await pipeline.TranspileProjectAsync(
                     projectIr,
                     settings.MaxRepairAttempts,
                     progress,
-                    includeRoomCreationCode: includeRoomCode);
+                    includeRoomCreationCode: includeRoomCode,
+                    includeShaders: true);
                 var passed = results.Count(r => r.Success);
-                Console.WriteLine($"Transpilation finished: {passed}/{results.Count} passed Roslyn verification.");
+                var cachedCount = results.Count(r => r.FromCache);
+                Console.WriteLine($"Transpilation finished: {passed}/{results.Count} passed verification ({cachedCount} cached).");
 
                 foreach (var failed in results.Where(r => !r.Success))
                 {
@@ -186,14 +215,21 @@ internal static class Program
 
                 if (!string.IsNullOrWhiteSpace(scriptsOutDir))
                 {
-                    Directory.CreateDirectory(scriptsOutDir);
-                    foreach (var r in results.Where(r => !string.IsNullOrWhiteSpace(r.CSharpCode)))
+                    var fullScriptsOutDir = Path.GetFullPath(scriptsOutDir);
+                    Directory.CreateDirectory(fullScriptsOutDir);
+                    foreach (var r in results.Where(r => !string.IsNullOrWhiteSpace(r.CSharpCode) && !r.UnityClassName.Contains('/')))
                     {
-                        var csPath = Path.Combine(scriptsOutDir, $"{r.UnityClassName}.cs");
+                        var csFileName = $"{r.UnityClassName}.cs";
+                        if (!PathSafety.TryResolveSingleSegmentInsideRoot(fullScriptsOutDir, csFileName, out var csPath))
+                        {
+                            Console.Error.WriteLine($"  [WARN] Skipped unsafe script output filename '{csFileName}'.");
+                            continue;
+                        }
+
                         await File.WriteAllTextAsync(csPath, r.CSharpCode);
                     }
 
-                    Console.WriteLine($"Wrote C# files: {Path.GetFullPath(scriptsOutDir)}");
+                    Console.WriteLine($"Wrote C# files: {fullScriptsOutDir}");
                 }
             }
 
@@ -209,6 +245,9 @@ internal static class Program
                 Console.WriteLine($"Exported Unity Package: {exportResult.OutputDirectory}");
                 Console.WriteLine($"  project_ir.json: {exportResult.ProjectIrJsonPath}");
                 Console.WriteLine($"  Sprites copied:  {exportResult.SpritesCopied}");
+                Console.WriteLine($"  Sounds copied:   {exportResult.SoundsCopied}");
+                Console.WriteLine($"  Fonts copied:    {exportResult.FontsCopied}");
+                Console.WriteLine($"  Shaders exported:{exportResult.ShadersExported} (fallback stubs: {exportResult.FallbackShadersGenerated})");
                 Console.WriteLine($"  Scripts written: {exportResult.ScriptsWritten} (stubs: {exportResult.StubScriptsGenerated})");
                 Console.WriteLine($"  Bridge files:    {exportResult.RuntimeFilesWritten} Runtime, {exportResult.EditorFilesWritten} Editor");
                 foreach (var warn in exportResult.Warnings)
@@ -296,9 +335,11 @@ internal static class Program
         Console.WriteLine("  --transpile              Run LLM GML->C# transpilation + Roslyn validation loop");
         Console.WriteLine("  --dry-run                Run offline transpilation using Mock LLM provider");
         Console.WriteLine("  --no-room-code           Skip transpiling room/instance creation code");
+        Console.WriteLine("  --no-cache               Disable incremental transpilation cache");
+        Console.WriteLine("  --cache-file <file>      Custom incremental transpilation cache JSON path");
         Console.WriteLine("  --provider <gemini|openai|mock>  LLM backend (default: gemini)");
         Console.WriteLine("  --endpoint <url>         Custom API base/completions endpoint");
-        Console.WriteLine("  --model <name>           Model name (e.g. gemini-2.5-flash, qwen2.5-coder:14b)");
+        Console.WriteLine("  --model <name>           Model name (e.g. gemini-helium, qwen2.5-coder:14b)");
         Console.WriteLine("  --api-key <key>          API key (or set GEMINI_API_KEY / OPENAI_API_KEY)");
         Console.WriteLine("  --max-retries <n>        Max Roslyn self-healing retries (default: 3)");
         Console.WriteLine("  --scripts-out <dir>      Write transpiled .cs files to directory");

@@ -44,23 +44,24 @@ public static partial class StructuredTranspileParser
             return true;
         }
 
-        // 2. Fallback: extract ```csharp / ```cs / ``` code block if model skipped JSON wrapper
-        var codeFenceMatch = CSharpFenceRegex().Match(trimmed);
+        // 2. Fallback: extract ```csharp / ```cs / ```shaderlab / ```hlsl / ```shader code block if model skipped JSON wrapper
+        var codeFenceMatch = CodeFenceRegex().Match(trimmed);
         if (codeFenceMatch.Success)
         {
             var code = codeFenceMatch.Groups["code"].Value.Trim();
             if (!string.IsNullOrWhiteSpace(code))
             {
-                payload = new StructuredTranspilePayload(code, [], ["Parsed from markdown C# code fence fallback."]);
+                payload = new StructuredTranspilePayload(code, [], ["Parsed from markdown code fence fallback."]);
                 return true;
             }
         }
 
-        // 3. Fallback: if response already looks like raw C# source
+        // 3. Fallback: if response already looks like raw C# or Unity ShaderLab source
         if (trimmed.Contains("namespace ", StringComparison.Ordinal) ||
-            trimmed.Contains("class ", StringComparison.Ordinal))
+            trimmed.Contains("class ", StringComparison.Ordinal) ||
+            trimmed.Contains("Shader \"", StringComparison.Ordinal))
         {
-            payload = new StructuredTranspilePayload(trimmed, [], ["Parsed from raw C# text fallback."]);
+            payload = new StructuredTranspilePayload(trimmed, [], ["Parsed from raw source text fallback."]);
             return true;
         }
 
@@ -92,13 +93,14 @@ public static partial class StructuredTranspileParser
         try
         {
             var dto = JsonSerializer.Deserialize<StructuredResponseDto>(json, JsonOptions);
-            if (dto is null || string.IsNullOrWhiteSpace(dto.CSharpCode))
+            var resolvedCode = !string.IsNullOrWhiteSpace(dto?.CSharpCode) ? dto!.CSharpCode : dto?.ShaderCode;
+            if (dto is null || string.IsNullOrWhiteSpace(resolvedCode))
             {
                 return false;
             }
 
             payload = new StructuredTranspilePayload(
-                dto.CSharpCode.Trim(),
+                resolvedCode.Trim(),
                 dto.RequiredComponents ?? [],
                 dto.Notes ?? []);
             return true;
@@ -114,6 +116,9 @@ public static partial class StructuredTranspileParser
         [JsonPropertyName("csharpCode")]
         public string? CSharpCode { get; set; }
 
+        [JsonPropertyName("shaderCode")]
+        public string? ShaderCode { get; set; }
+
         [JsonPropertyName("requiredComponents")]
         public List<string>? RequiredComponents { get; set; }
 
@@ -124,6 +129,6 @@ public static partial class StructuredTranspileParser
     [GeneratedRegex(@"```(?:json)?\s*(?<json>\{[\s\S]*?\})\s*```", RegexOptions.IgnoreCase)]
     private static partial Regex JsonFenceRegex();
 
-    [GeneratedRegex(@"```(?:csharp|cs)\s*(?<code>[\s\S]*?)\s*```", RegexOptions.IgnoreCase)]
-    private static partial Regex CSharpFenceRegex();
+    [GeneratedRegex(@"```(?:csharp|cs|shaderlab|hlsl|shader|glsl)\s*(?<code>[\s\S]*?)\s*```", RegexOptions.IgnoreCase)]
+    private static partial Regex CodeFenceRegex();
 }

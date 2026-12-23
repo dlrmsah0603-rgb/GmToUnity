@@ -124,7 +124,7 @@
                              Text="{Binding Settings.ModelName, Mode=TwoWay}"
                              FilterMode="Contains"
                              MinimumPrefixLength="0"
-                             Watermark="e.g. gemini-3.5-flash"
+                             Watermark="e.g. gemini-helium"
                              HorizontalAlignment="Stretch"
                              ToolTip.Tip="{Binding Settings.ModelFetchStatus}" />
             <Button Grid.Column="1"

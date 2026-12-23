@@ -172,6 +172,21 @@ public partial class ProjectExplorerViewModel : ObservableObject
             case ResourceNodeKind.Room when value.Room is not null:
                 DisplayRoom(value.Room);
                 break;
+            case ResourceNodeKind.Sound when value.Sound is not null:
+                DisplaySound(value.Sound);
+                break;
+            case ResourceNodeKind.Tileset when value.Tileset is not null:
+                DisplayTileset(value.Tileset);
+                break;
+            case ResourceNodeKind.Font when value.Font is not null:
+                DisplayFont(value.Font);
+                break;
+            case ResourceNodeKind.Path when value.Path is not null:
+                DisplayPath(value.Path);
+                break;
+            case ResourceNodeKind.Shader when value.Shader is not null:
+                DisplayShader(value.Shader);
+                break;
             case ResourceNodeKind.Other when value.Stub is not null:
                 DisplayStub(value.Stub);
                 break;
@@ -337,6 +352,112 @@ public partial class ProjectExplorerViewModel : ObservableObject
         SelectedCodeContent = sb.ToString();
     }
 
+    private void DisplaySound(SoundIr sound)
+    {
+        SelectedItemMetadata =
+            $"Sound: {sound.Name} | File: {sound.SoundFileName ?? "(none)"} | Exists: {sound.ExistsOnDisk} | " +
+            $"Volume: {sound.Volume:0.##} | Preload: {sound.Preload} | {sound.SampleRate}Hz";
+        SelectedCodeTitle = $"Sound IR :: {sound.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Name:          {sound.Name}");
+        sb.AppendLine($"Source .yy:    {sound.SourceYyPath}");
+        sb.AppendLine($"Audio File:    {sound.RelativeAudioPath ?? "(none)"} (Exists={sound.ExistsOnDisk})");
+        sb.AppendLine($"Volume:        {sound.Volume:0.###}");
+        sb.AppendLine($"Preload:       {sound.Preload}");
+        sb.AppendLine($"SampleRate:    {sound.SampleRate} Hz");
+        sb.AppendLine($"BitRate:       {sound.BitRate} kbps");
+        sb.AppendLine($"Duration:      {sound.Duration:0.###}s");
+        sb.AppendLine($"AudioGroup:    {sound.AudioGroupName ?? "(default)"}");
+        SelectedCodeContent = sb.ToString();
+    }
+
+    private void DisplayTileset(TilesetIr tileset)
+    {
+        SelectedItemMetadata =
+            $"Tileset: {tileset.Name} | Sprite: {tileset.SpriteName ?? "(none)"} | " +
+            $"Tile: {tileset.TileWidth}x{tileset.TileHeight}px ({tileset.UnityTileWidth:0.###}x{tileset.UnityTileHeight:0.###}u) | Count: {tileset.TileCount}";
+        SelectedCodeTitle = $"Tileset IR :: {tileset.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Name:          {tileset.Name}");
+        sb.AppendLine($"Source .yy:    {tileset.SourceYyPath}");
+        sb.AppendLine($"Sprite:        {tileset.SpriteName ?? "(none)"}");
+        sb.AppendLine($"Tile Size:     {tileset.TileWidth} x {tileset.TileHeight} px");
+        sb.AppendLine($"Unity Size:    {tileset.UnityTileWidth:0.####} x {tileset.UnityTileHeight:0.####} units");
+        sb.AppendLine($"Offset:        ({tileset.TileOffsetX}, {tileset.TileOffsetY})");
+        sb.AppendLine($"Separation:    ({tileset.TileHSep}, {tileset.TileVSep})");
+        sb.AppendLine($"Tile Count:    {tileset.TileCount} (OutColumns={tileset.OutColumns})");
+        SelectedCodeContent = sb.ToString();
+    }
+
+    private void DisplayFont(FontIr font)
+    {
+        SelectedItemMetadata =
+            $"Font: {font.Name} | Family: {font.FontFamily} | Size: {font.Size:0.#} | " +
+            $"Bold: {font.Bold} | Italic: {font.Italic} | TTF: {font.ExistsOnDisk}";
+        SelectedCodeTitle = $"Font IR :: {font.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Name:          {font.Name}");
+        sb.AppendLine($"Source .yy:    {font.SourceYyPath}");
+        sb.AppendLine($"Font Family:   {font.FontFamily}");
+        sb.AppendLine($"Size:          {font.Size}");
+        sb.AppendLine($"Bold / Italic: {font.Bold} / {font.Italic}");
+        sb.AppendLine($"Uses SDF:      {font.UsesSdf}");
+        sb.AppendLine($"TTF File:      {font.RelativeTtfPath ?? "(none)"} (Exists={font.ExistsOnDisk})");
+        SelectedCodeContent = sb.ToString();
+    }
+
+    private void DisplayPath(PathIr path)
+    {
+        SelectedItemMetadata =
+            $"Path: {path.Name} | Points: {path.Points.Count} | Closed: {path.Closed} | Smooth: {path.Kind == 1}";
+        SelectedCodeTitle = $"Path IR :: {path.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Name:       {path.Name}");
+        sb.AppendLine($"Source .yy: {path.SourceYyPath}");
+        sb.AppendLine($"Kind:       {(path.Kind == 1 ? "Smooth" : "Straight")} (Precision={path.Precision})");
+        sb.AppendLine($"Closed:     {path.Closed}");
+        sb.AppendLine();
+        sb.AppendLine($"Points ({path.Points.Count}):");
+        for (var i = 0; i < path.Points.Count; i++)
+        {
+            var pt = path.Points[i];
+            sb.AppendLine($"  [{i}] GMS=({pt.GmsX}, {pt.GmsY}) -> Unity=({pt.UnityX:0.###}, {pt.UnityY:0.###}), Speed={pt.Speed}");
+        }
+
+        SelectedCodeContent = sb.ToString();
+    }
+
+    private void DisplayShader(ShaderIr shader)
+    {
+        SelectedItemMetadata =
+            $"Shader: {shader.Name} | Type: {shader.ShaderType} | VSH: {!string.IsNullOrEmpty(shader.VertexSource)} | FSH: {!string.IsNullOrEmpty(shader.FragmentSource)}";
+        SelectedCodeTitle = $"Shader IR :: {shader.Name}";
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Name:       {shader.Name}");
+        sb.AppendLine($"Source .yy: {shader.SourceYyPath}");
+        sb.AppendLine($"Type:       {shader.ShaderType}");
+        if (!string.IsNullOrEmpty(shader.VertexSource))
+        {
+            sb.AppendLine();
+            sb.AppendLine($"--- Vertex Shader ({shader.RelativeVertexPath}) ---");
+            sb.AppendLine(shader.VertexSource);
+        }
+
+        if (!string.IsNullOrEmpty(shader.FragmentSource))
+        {
+            sb.AppendLine();
+            sb.AppendLine($"--- Fragment Shader ({shader.RelativeFragmentPath}) ---");
+            sb.AppendLine(shader.FragmentSource);
+        }
+
+        SelectedCodeContent = sb.ToString();
+    }
+
     private void DisplayStub(ResourceStubIr stub)
     {
         SelectedItemMetadata = $"Resource Stub: {stub.Name} ({stub.ResourceKind}) | Path: {stub.RelativeYyPath}";
@@ -461,6 +582,111 @@ public partial class ProjectExplorerViewModel : ObservableObject
         TreeNodes.Add(objectsRoot);
         TreeNodes.Add(roomsRoot);
         TreeNodes.Add(scriptsRoot);
+
+        if (project.Sounds.Count > 0)
+        {
+            var soundsRoot = new ResourceTreeNodeViewModel
+            {
+                Title = $"Sounds ({project.Sounds.Count})",
+                Kind = ResourceNodeKind.Category
+            };
+            foreach (var sound in project.Sounds.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                soundsRoot.Children.Add(new ResourceTreeNodeViewModel
+                {
+                    Title = sound.Name,
+                    Subtitle = sound.SoundFileName ?? "Audio",
+                    Kind = ResourceNodeKind.Sound,
+                    Sound = sound
+                });
+            }
+
+            TreeNodes.Add(soundsRoot);
+        }
+
+        if (project.Tilesets.Count > 0)
+        {
+            var tilesetsRoot = new ResourceTreeNodeViewModel
+            {
+                Title = $"Tilesets ({project.Tilesets.Count})",
+                Kind = ResourceNodeKind.Category
+            };
+            foreach (var ts in project.Tilesets.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                tilesetsRoot.Children.Add(new ResourceTreeNodeViewModel
+                {
+                    Title = ts.Name,
+                    Subtitle = $"{ts.TileWidth}x{ts.TileHeight}",
+                    Kind = ResourceNodeKind.Tileset,
+                    Tileset = ts
+                });
+            }
+
+            TreeNodes.Add(tilesetsRoot);
+        }
+
+        if (project.Fonts.Count > 0)
+        {
+            var fontsRoot = new ResourceTreeNodeViewModel
+            {
+                Title = $"Fonts ({project.Fonts.Count})",
+                Kind = ResourceNodeKind.Category
+            };
+            foreach (var font in project.Fonts.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                fontsRoot.Children.Add(new ResourceTreeNodeViewModel
+                {
+                    Title = font.Name,
+                    Subtitle = $"{font.FontFamily} {font.Size:0.#}",
+                    Kind = ResourceNodeKind.Font,
+                    Font = font
+                });
+            }
+
+            TreeNodes.Add(fontsRoot);
+        }
+
+        if (project.Paths.Count > 0)
+        {
+            var pathsRoot = new ResourceTreeNodeViewModel
+            {
+                Title = $"Paths ({project.Paths.Count})",
+                Kind = ResourceNodeKind.Category
+            };
+            foreach (var path in project.Paths.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                pathsRoot.Children.Add(new ResourceTreeNodeViewModel
+                {
+                    Title = path.Name,
+                    Subtitle = $"({path.Points.Count} pts)",
+                    Kind = ResourceNodeKind.Path,
+                    Path = path
+                });
+            }
+
+            TreeNodes.Add(pathsRoot);
+        }
+
+        if (project.Shaders.Count > 0)
+        {
+            var shadersRoot = new ResourceTreeNodeViewModel
+            {
+                Title = $"Shaders ({project.Shaders.Count})",
+                Kind = ResourceNodeKind.Category
+            };
+            foreach (var shader in project.Shaders.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                shadersRoot.Children.Add(new ResourceTreeNodeViewModel
+                {
+                    Title = shader.Name,
+                    Subtitle = "GLSL/HLSL",
+                    Kind = ResourceNodeKind.Shader,
+                    Shader = shader
+                });
+            }
+
+            TreeNodes.Add(shadersRoot);
+        }
 
         if (project.OtherResources.Count > 0)
         {

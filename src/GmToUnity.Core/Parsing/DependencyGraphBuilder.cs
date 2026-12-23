@@ -66,6 +66,58 @@ public static class DependencyGraphBuilder
             AddNode("Script", script.Name);
         }
 
+        foreach (var sound in project.Sounds)
+        {
+            AddNode("Sound", sound.Name);
+        }
+
+        foreach (var tileset in project.Tilesets)
+        {
+            AddNode("Tileset", tileset.Name);
+            AddEdge("Tileset", tileset.Name, "Sprite", tileset.SpriteName, "UsesSprite");
+        }
+
+        foreach (var font in project.Fonts)
+        {
+            AddNode("Font", font.Name);
+        }
+
+        foreach (var path in project.Paths)
+        {
+            AddNode("Path", path.Name);
+        }
+
+        foreach (var shader in project.Shaders)
+        {
+            AddNode("Shader", shader.Name);
+        }
+
+        foreach (var animCurve in project.AnimCurves)
+        {
+            AddNode("AnimCurve", animCurve.Name);
+        }
+
+        foreach (var sequence in project.Sequences)
+        {
+            AddNode("Sequence", sequence.Name);
+            foreach (var track in sequence.Tracks)
+            {
+                if (string.IsNullOrWhiteSpace(track.TargetAssetName))
+                {
+                    continue;
+                }
+
+                if (track.TrackType.Equals("GMInstanceTrack", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddEdge("Sequence", sequence.Name, "Object", track.TargetAssetName, "AnimatesObject");
+                }
+                else
+                {
+                    AddEdge("Sequence", sequence.Name, "Sprite", track.TargetAssetName, "AnimatesSprite");
+                }
+            }
+        }
+
         foreach (var stub in project.OtherResources)
         {
             AddNode(stub.ResourceKind, stub.Name);

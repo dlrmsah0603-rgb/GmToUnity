@@ -16,6 +16,12 @@
                       LogicalName="GmToUnity.Core.Runtime.GmBehaviour.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmRuntime.cs"
                       LogicalName="GmToUnity.Core.Runtime.GmRuntime.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmAudioLibrary.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmAudioLibrary.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmPathComponent.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmPathComponent.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmAnimCurveAsset.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmAnimCurveAsset.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Editor\GmToUnityIrModels.cs"
                       LogicalName="GmToUnity.Core.Editor.GmToUnityIrModels.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Editor\GmToUnityImporter.cs"

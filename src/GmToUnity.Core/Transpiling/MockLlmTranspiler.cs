@@ -17,7 +17,12 @@ public sealed class MockLlmTranspiler : ILlmTranspiler
         string code;
         IReadOnlyList<string> requiredComponents;
 
-        if (request.IsScript)
+        if (request.IsShader)
+        {
+            code = ShaderStubGenerator.BuildFallbackShader(request.ResourceName, request.UnityClassName, isFallbackStub: false);
+            requiredComponents = [];
+        }
+        else if (request.IsScript)
         {
             code = BuildScriptCode(request);
             requiredComponents = [];

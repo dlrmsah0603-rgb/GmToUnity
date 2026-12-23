@@ -9,12 +9,21 @@ public static class RuntimeSourceProvider
 {
     private const string BehaviourResourceName = "GmToUnity.Core.Runtime.GmBehaviour.cs";
     private const string RuntimeResourceName = "GmToUnity.Core.Runtime.GmRuntime.cs";
+    private const string AudioLibraryResourceName = "GmToUnity.Core.Runtime.GmAudioLibrary.cs";
+    private const string PathComponentResourceName = "GmToUnity.Core.Runtime.GmPathComponent.cs";
+    private const string AnimCurveAssetResourceName = "GmToUnity.Core.Runtime.GmAnimCurveAsset.cs";
     private const string EditorIrModelsResourceName = "GmToUnity.Core.Editor.GmToUnityIrModels.cs";
     private const string EditorImporterResourceName = "GmToUnity.Core.Editor.GmToUnityImporter.cs";
 
     public static string GetGmBehaviourSource() => ReadEmbeddedSource(BehaviourResourceName);
 
     public static string GetGmRuntimeSource() => ReadEmbeddedSource(RuntimeResourceName);
+
+    public static string GetGmAudioLibrarySource() => ReadEmbeddedSource(AudioLibraryResourceName);
+
+    public static string GetGmPathComponentSource() => ReadEmbeddedSource(PathComponentResourceName);
+
+    public static string GetGmAnimCurveAssetSource() => ReadEmbeddedSource(AnimCurveAssetResourceName);
 
     public static string GetEditorIrModelsSource() => ReadEmbeddedSource(EditorIrModelsResourceName);
 
@@ -23,7 +32,10 @@ public static class RuntimeSourceProvider
     public static IReadOnlyList<SourceFileInput> GetAllRuntimeSources() =>
     [
         new SourceFileInput("GmRuntime.cs", GetGmRuntimeSource()),
-        new SourceFileInput("GmBehaviour.cs", GetGmBehaviourSource())
+        new SourceFileInput("GmBehaviour.cs", GetGmBehaviourSource()),
+        new SourceFileInput("GmAudioLibrary.cs", GetGmAudioLibrarySource()),
+        new SourceFileInput("GmPathComponent.cs", GetGmPathComponentSource()),
+        new SourceFileInput("GmAnimCurveAsset.cs", GetGmAnimCurveAssetSource())
     ];
 
     public static IReadOnlyList<SourceFileInput> GetAllEditorSources() =>

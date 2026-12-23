@@ -236,6 +236,79 @@ namespace GmToUnity.Runtime
             UnityEngine.Object.Destroy(gameObject);
         }
 
+        public float DistanceToPoint(float targetX, float targetY) =>
+            GmRuntime.PointDistance(x, y, targetX, targetY);
+
+        public float DistanceToObject(GmBehaviour? other)
+        {
+            if (other == null)
+            {
+                return float.PositiveInfinity;
+            }
+
+            return GmRuntime.PointDistance(x, y, other.x, other.y);
+        }
+
+        public float DistanceToObject<T>() where T : GmBehaviour
+        {
+#if UNITY_6000_0_OR_NEWER
+            var candidates = UnityEngine.Object.FindObjectsByType<T>(FindObjectsSortMode.None);
+#else
+            var candidates = UnityEngine.Object.FindObjectsOfType<T>();
+#endif
+            var bestDist = float.PositiveInfinity;
+            foreach (var candidate in candidates)
+            {
+                if (candidate == null || ReferenceEquals(candidate, this))
+                {
+                    continue;
+                }
+
+                var dist = GmRuntime.PointDistance(x, y, candidate.x, candidate.y);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                }
+            }
+
+            return bestDist;
+        }
+
+        public void MoveTowardsPoint(float targetX, float targetY, float moveSpeed)
+        {
+            var dx = targetX - x;
+            var dy = targetY - y;
+            if (Mathf.Abs(dx) < 0.0001f && Mathf.Abs(dy) < 0.0001f)
+            {
+                speed = 0f;
+                hspeed = 0f;
+                vspeed = 0f;
+                return;
+            }
+
+            var dir = GmRuntime.PointDirection(x, y, targetX, targetY);
+            MotionSet(dir, moveSpeed);
+        }
+
+        public void MotionSet(float dirDeg, float spd)
+        {
+            direction = (dirDeg % 360f + 360f) % 360f;
+            speed = spd;
+            hspeed = GmRuntime.LengthDirX(spd, direction);
+            vspeed = GmRuntime.LengthDirY(spd, direction);
+        }
+
+        public void MotionAdd(float dirDeg, float spd)
+        {
+            hspeed += GmRuntime.LengthDirX(spd, dirDeg);
+            vspeed += GmRuntime.LengthDirY(spd, dirDeg);
+            speed = Mathf.Sqrt((hspeed * hspeed) + (vspeed * vspeed));
+            if (speed > 0.0001f)
+            {
+                direction = GmRuntime.PointDirection(0f, 0f, hspeed, vspeed);
+            }
+        }
+
         protected virtual void DrawSelf()
         {
             if (SpriteRendererComponent != null)

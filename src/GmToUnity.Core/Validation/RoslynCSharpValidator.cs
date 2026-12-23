@@ -126,7 +126,8 @@ public sealed class RoslynCSharpValidator : ICSharpValidator
         if (!string.IsNullOrWhiteSpace(unityManagedDllDir) && Directory.Exists(unityManagedDllDir))
         {
             var unityDlls = Directory.EnumerateFiles(unityManagedDllDir, "UnityEngine*.dll", SearchOption.TopDirectoryOnly)
-                .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Select(path => (MetadataReference)MetadataReference.CreateFromImage(File.ReadAllBytes(path), filePath: path))
                 .ToList();
 
             if (unityDlls.Count > 0)

@@ -508,6 +508,7 @@ namespace UnityEngine
         public static Camera? main => null;
         public bool orthographic { get; set; } = true;
         public float orthographicSize { get; set; } = 5f;
+        public float aspect { get; set; } = 16f / 9f;
         public Color backgroundColor { get; set; } = Color.black;
         public CameraClearFlags clearFlags { get; set; } = CameraClearFlags.SolidColor;
         public int pixelWidth => 1280;
@@ -515,6 +516,12 @@ namespace UnityEngine
         public Vector3 ScreenToWorldPoint(Vector3 position) => position;
         public Vector3 WorldToScreenPoint(Vector3 position) => position;
         public Vector3 ViewportToWorldPoint(Vector3 position) => position;
+    }
+
+    public static class GUI
+    {
+        public static Color color { get; set; } = Color.white;
+        public static void Label(Rect position, string text) { }
     }
 
     public sealed class AudioClip : Object { public float length { get; } }
@@ -536,7 +543,68 @@ namespace UnityEngine
         public static void PlayClipAtPoint(AudioClip clip, Vector3 position, float volume = 1f) { }
     }
 
-    public sealed class AnimationClip : Object { public float length { get; } }
+    public sealed class AudioListener : Behaviour { }
+
+    public class ScriptableObject : Object
+    {
+        public static T CreateInstance<T>() where T : ScriptableObject => default!;
+    }
+
+    public struct Matrix4x4
+    {
+        public static Matrix4x4 identity => default;
+        public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default;
+    }
+
+    public struct Keyframe
+    {
+        public float time { get; set; }
+        public float value { get; set; }
+        public float inTangent { get; set; }
+        public float outTangent { get; set; }
+        public Keyframe(float time, float value) { this.time = time; this.value = value; inTangent = 0f; outTangent = 0f; }
+        public Keyframe(float time, float value, float inTangent, float outTangent) { this.time = time; this.value = value; this.inTangent = inTangent; this.outTangent = outTangent; }
+    }
+
+    public sealed class AnimationCurve
+    {
+        public Keyframe[] keys { get; set; } = Array.Empty<Keyframe>();
+        public int length => keys.Length;
+        public AnimationCurve() { }
+        public AnimationCurve(params Keyframe[] keys) { this.keys = keys ?? Array.Empty<Keyframe>(); }
+        public int AddKey(float time, float value) => AddKey(new Keyframe(time, value));
+        public int AddKey(Keyframe key)
+        {
+            var next = new Keyframe[keys.Length + 1];
+            Array.Copy(keys, next, keys.Length);
+            next[keys.Length] = key;
+            keys = next;
+            return keys.Length - 1;
+        }
+        public float Evaluate(float time)
+        {
+            if (keys.Length == 0) return 0f;
+            if (keys.Length == 1 || time <= keys[0].time) return keys[0].value;
+            if (time >= keys[keys.Length - 1].time) return keys[keys.Length - 1].value;
+            for (var i = 0; i < keys.Length - 1; i++)
+            {
+                if (time >= keys[i].time && time <= keys[i + 1].time)
+                {
+                    var span = keys[i + 1].time - keys[i].time;
+                    var t = span > 0f ? (time - keys[i].time) / span : 0f;
+                    return Mathf.Lerp(keys[i].value, keys[i + 1].value, t);
+                }
+            }
+            return keys[keys.Length - 1].value;
+        }
+    }
+
+    public sealed class AnimationClip : Object
+    {
+        public float length { get; }
+        public float frameRate { get; set; }
+        public void SetCurve(string relativePath, Type type, string propertyName, AnimationCurve curve) { }
+    }
     public class RuntimeAnimatorController : Object { }
 
     public sealed class Animator : Behaviour
@@ -715,7 +783,17 @@ namespace UnityEngine
 
 namespace UnityEngine.Tilemaps
 {
-    public class TileBase : Object { }
+    [Flags]
+    public enum TileFlags
+    {
+        None = 0,
+        LockColor = 1,
+        LockTransform = 2,
+        InstantiateGameObjectRuntimeOnly = 4,
+        LockAll = 3
+    }
+
+    public class TileBase : ScriptableObject { }
 
     public class Tile : TileBase
     {
@@ -731,6 +809,8 @@ namespace UnityEngine.Tilemaps
         public TileBase? GetTile(Vector3Int position) => null;
         public T? GetTile<T>(Vector3Int position) where T : TileBase => null;
         public void SetTile(Vector3Int position, TileBase? tile) { }
+        public void SetTileFlags(Vector3Int position, TileFlags flags) { }
+        public void SetTransformMatrix(Vector3Int position, Matrix4x4 matrix) { }
         public bool HasTile(Vector3Int position) => false;
         public void ClearAllTiles() { }
         public Vector3Int WorldToCell(Vector3 worldPosition) => Vector3Int.zero;

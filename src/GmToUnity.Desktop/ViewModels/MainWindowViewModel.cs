@@ -3,12 +3,15 @@ using CommunityToolkit.Mvvm.Input;
 using GmToUnity.Core.Exporting;
 using GmToUnity.Core.Models.IR;
 using GmToUnity.Core.Parsing;
+using GmToUnity.Core.Settings;
 
 namespace GmToUnity.Desktop.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly GmsProjectLoader _loader = new();
+    private readonly UserSettingsStore _settingsStore;
+    private string _lastSavedYypPath = string.Empty;
     private ProjectIr? _currentProject;
 
     public TranspileSettingsViewModel Settings { get; }
@@ -27,11 +30,45 @@ public partial class MainWindowViewModel : ObservableObject
 
     public ProjectIr? CurrentProject => _currentProject;
 
-    public MainWindowViewModel()
+    public MainWindowViewModel(UserSettingsStore? settingsStore = null)
     {
+        _settingsStore = settingsStore ?? new UserSettingsStore();
         Settings = new TranspileSettingsViewModel();
         Explorer = new ProjectExplorerViewModel();
         Progress = new TranspileProgressViewModel(() => _currentProject, Explorer, Settings);
+
+        var saved = _settingsStore.Load();
+        _lastSavedYypPath = saved.LastYypPath;
+        Settings.ApplyFrom(saved);
+        Settings.SettingsChanged += (_, _) => SaveSettings();
+    }
+
+    public bool TryRestoreLastProject()
+    {
+        if (!string.IsNullOrWhiteSpace(_lastSavedYypPath) && File.Exists(_lastSavedYypPath))
+        {
+            LoadProject(_lastSavedYypPath);
+            return HasProject;
+        }
+
+        return false;
+    }
+
+    public void SaveSettings()
+    {
+        try
+        {
+            var snapshot = new UserSettings
+            {
+                LastYypPath = !string.IsNullOrWhiteSpace(LoadedYypPath) ? LoadedYypPath : _lastSavedYypPath
+            };
+            Settings.CaptureTo(snapshot);
+            _settingsStore.Save(snapshot);
+        }
+        catch
+        {
+            // Ignore settings persistence failures to keep desktop UI responsive.
+        }
     }
 
     partial void OnHasProjectChanged(bool value)
@@ -52,9 +89,11 @@ public partial class MainWindowViewModel : ObservableObject
 
             _currentProject = project;
             LoadedYypPath = project.SourceYypPath;
+            _lastSavedYypPath = project.SourceYypPath;
             ProjectName = $"{project.ProjectName} (v{project.GmsResourceVersion})";
             HasProject = true;
             Progress.NotifyProjectStateChanged();
+            SaveSettings();
 
             Explorer.LoadFromProject(project);
 

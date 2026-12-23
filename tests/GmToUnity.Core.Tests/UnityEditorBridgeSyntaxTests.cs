@@ -52,6 +52,24 @@ public class UnityEditorBridgeSyntaxTests
                 public void SaveAndReimport() { }
             }
 
+            public struct SpriteMetaData
+            {
+                public string name;
+                public Rect rect;
+                public int alignment;
+                public Vector2 pivot;
+            }
+
+            public struct AudioImporterSampleSettings
+            {
+                public bool preloadAudioData;
+            }
+
+            public sealed class AudioImporter : AssetImporter
+            {
+                public AudioImporterSampleSettings defaultSampleSettings { get; set; }
+            }
+
             public sealed class TextureImporter : AssetImporter
             {
                 public TextureImporterType textureType { get; set; }
@@ -60,8 +78,39 @@ public class UnityEditorBridgeSyntaxTests
                 public FilterMode filterMode { get; set; }
                 public bool mipmapEnabled { get; set; }
                 public TextureImporterCompression textureCompression { get; set; }
+                public SpriteMetaData[] spritesheet { get; set; } = Array.Empty<SpriteMetaData>();
                 public void ReadTextureSettings(TextureImporterSettings dest) { }
                 public void SetTextureSettings(TextureImporterSettings src) { }
+            }
+
+            public sealed class AnimationClipSettings
+            {
+                public bool loopTime { get; set; }
+            }
+
+            public struct EditorCurveBinding
+            {
+                public Type type;
+                public string path;
+                public string propertyName;
+            }
+
+            public struct ObjectReferenceKeyframe
+            {
+                public float time;
+                public UnityEngine.Object value;
+            }
+
+            public static class AnimationUtility
+            {
+                public static AnimationClipSettings GetAnimationClipSettings(AnimationClip clip) => new AnimationClipSettings();
+                public static void SetAnimationClipSettings(AnimationClip clip, AnimationClipSettings settings) { }
+                public static void SetObjectReferenceCurve(AnimationClip clip, EditorCurveBinding binding, ObjectReferenceKeyframe[] keyframes) { }
+            }
+
+            public sealed class TrueTypeFontImporter : AssetImporter
+            {
+                public int fontSize { get; set; }
             }
 
             public static class AssetDatabase
@@ -70,12 +119,18 @@ public class UnityEditorBridgeSyntaxTests
                 public static void StopAssetEditing() { }
                 public static void Refresh() { }
                 public static void Refresh(ImportAssetOptions options) { }
+                public static void ImportAsset(string path, ImportAssetOptions options = ImportAssetOptions.Default) { }
+                public static void CreateAsset(UnityEngine.Object asset, string path) { }
+                public static void AddObjectToAsset(UnityEngine.Object objectToAdd, UnityEngine.Object assetObject) { }
+                public static void AddObjectToAsset(UnityEngine.Object objectToAdd, string path) { }
+                public static bool DeleteAsset(string path) => true;
                 public static void SaveAssets() { }
                 public static bool IsValidFolder(string path) => true;
                 public static string CreateFolder(string parentFolder, string newFolderName) => parentFolder + "/" + newFolderName;
                 public static string[] FindAssets(string filter) => Array.Empty<string>();
                 public static string GUIDToAssetPath(string guid) => string.Empty;
                 public static T LoadAssetAtPath<T>(string assetPath) where T : UnityEngine.Object => null;
+                public static UnityEngine.Object[] LoadAllAssetRepresentationsAtPath(string assetPath) => Array.Empty<UnityEngine.Object>();
             }
 
             public static class PrefabUtility
@@ -92,7 +147,9 @@ public class UnityEditorBridgeSyntaxTests
             public static class EditorUtility
             {
                 public static void DisplayDialog(string title, string message, string ok) { }
+                public static int DisplayDialogComplex(string title, string message, string ok, string cancel, string alt) => 0;
                 public static string OpenFilePanel(string title, string directory, string extension) => string.Empty;
+                public static void SetDirty(UnityEngine.Object target) { }
             }
 
             public static class EditorApplication
@@ -120,6 +177,14 @@ public class UnityEditorBridgeSyntaxTests
             public sealed class MenuItemAttribute : Attribute
             {
                 public MenuItemAttribute(string itemName) { }
+            }
+        }
+
+        namespace UnityEditor.Animations
+        {
+            public sealed class AnimatorController : RuntimeAnimatorController
+            {
+                public static AnimatorController CreateAnimatorControllerAtPathWithClip(string path, AnimationClip clip) => new AnimatorController();
             }
         }
 
@@ -243,6 +308,9 @@ public class UnityEditorBridgeSyntaxTests
         Assert.Contains("LoadAssetAtPath<Sprite>", importerSrc);
         Assert.Contains("unityBootstrapperClassName", importerSrc);
         Assert.Contains("SaveAsPrefabAsset(go, prefabAssetPath, out savedSuccess)", importerSrc);
+        Assert.Contains("enum GmReimportPolicy", importerSrc);
+        Assert.Contains("GmReimportPolicy.PreserveExisting", importerSrc);
+        Assert.Contains("EditorUtility.DisplayDialogComplex", importerSrc);
         Assert.DoesNotContain("UnityEngine.Object.DestroyImmediate(go); }", importerSrc);
     }
 

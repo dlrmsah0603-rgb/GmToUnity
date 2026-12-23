@@ -61,14 +61,14 @@ public class GmsProjectLoaderTests
         var bgLayer = Assert.Single(room.Layers, l => l.Name == "Background");
         Assert.Equal(-100, bgLayer.SortingOrder);
 
-        // Scripts & Other Stubs
+        // Scripts & Sounds
         var script = Assert.Single(ir.Scripts);
         Assert.Equal("scr_movement", script.Name);
         Assert.Contains("function scr_move_and_collide", script.GmlCode);
 
-        var soundStub = Assert.Single(ir.OtherResources);
-        Assert.Equal("snd_jump", soundStub.Name);
-        Assert.Equal("Sound", soundStub.ResourceKind);
+        var sound = Assert.Single(ir.Sounds);
+        Assert.Equal("snd_jump", sound.Name);
+        Assert.Empty(ir.OtherResources);
 
         // Dependency graph
         Assert.Contains(ir.Dependencies.Edges, e => e.FromId == "Object:obj_player" && e.ToId == "Object:obj_entity" && e.Relation == "InheritsFrom");

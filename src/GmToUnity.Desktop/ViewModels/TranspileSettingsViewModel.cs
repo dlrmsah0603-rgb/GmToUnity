@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GmToUnity.Core.Settings;
 using GmToUnity.Core.Transpiling;
 using GmToUnity.Core.Validation;
 
@@ -8,6 +9,9 @@ namespace GmToUnity.Desktop.ViewModels;
 
 public partial class TranspileSettingsViewModel : ObservableObject
 {
+    private bool _suppressChangeNotification;
+
+    public event EventHandler? SettingsChanged;
     [ObservableProperty]
     private float _pixelsPerUnit = 32f;
 
@@ -43,6 +47,7 @@ public partial class TranspileSettingsViewModel : ObservableObject
     public ObservableCollection<string> AvailableModels { get; } =
     [
         LlmProviderSettings.DefaultGeminiModel,
+        "gemini-3.5-flash",
         "gemini-3.5-flash-lite"
     ];
 
@@ -137,6 +142,7 @@ public partial class TranspileSettingsViewModel : ObservableObject
 
             AvailableModels.Clear();
             AvailableModels.Add(LlmProviderSettings.DefaultGeminiModel);
+            AvailableModels.Add("gemini-3.5-flash");
             AvailableModels.Add("gemini-3.5-flash-lite");
         }
         else if (value == 1)
@@ -165,6 +171,65 @@ public partial class TranspileSettingsViewModel : ObservableObject
 
             AvailableModels.Clear();
             AvailableModels.Add(LlmProviderSettings.DefaultMockModel);
+        }
+
+        NotifySettingsChanged();
+    }
+
+    partial void OnPixelsPerUnitChanged(float value) => NotifySettingsChanged();
+    partial void OnApiEndpointChanged(string value) => NotifySettingsChanged();
+    partial void OnModelNameChanged(string value) => NotifySettingsChanged();
+    partial void OnMaxRepairAttemptsChanged(int value) => NotifySettingsChanged();
+    partial void OnUnityManagedDllDirChanged(string value) => NotifySettingsChanged();
+
+    public void ApplyFrom(UserSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _suppressChangeNotification = true;
+        try
+        {
+            PixelsPerUnit = settings.PixelsPerUnit > 0f ? settings.PixelsPerUnit : 32f;
+            SelectedProviderIndex = Math.Clamp(settings.SelectedProviderIndex, 0, 2);
+
+            if (!string.IsNullOrWhiteSpace(settings.ApiEndpoint))
+            {
+                ApiEndpoint = settings.ApiEndpoint;
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.ModelName))
+            {
+                ModelName = settings.ModelName;
+                if (!AvailableModels.Contains(settings.ModelName))
+                {
+                    AvailableModels.Insert(0, settings.ModelName);
+                }
+            }
+
+            MaxRepairAttempts = Math.Max(0, settings.MaxRepairAttempts);
+            UnityManagedDllDir = settings.UnityManagedDllDir ?? string.Empty;
+        }
+        finally
+        {
+            _suppressChangeNotification = false;
+        }
+    }
+
+    public void CaptureTo(UserSettings target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        target.PixelsPerUnit = PixelsPerUnit > 0f ? PixelsPerUnit : 32f;
+        target.SelectedProviderIndex = Math.Clamp(SelectedProviderIndex, 0, 2);
+        target.ApiEndpoint = ApiEndpoint?.Trim() ?? string.Empty;
+        target.ModelName = ModelName?.Trim() ?? string.Empty;
+        target.MaxRepairAttempts = Math.Max(0, MaxRepairAttempts);
+        target.UnityManagedDllDir = UnityManagedDllDir?.Trim() ?? string.Empty;
+    }
+
+    private void NotifySettingsChanged()
+    {
+        if (!_suppressChangeNotification)
+        {
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 

@@ -8,7 +8,8 @@ public sealed record TranspileRequest(
     string? ContextSummary = null,
     string? SystemPrompt = null,
     string? UserPrompt = null,
-    bool IsScript = false);
+    bool IsScript = false,
+    bool IsShader = false);
 
 public sealed record TranspileResult(
     bool Success,

@@ -23,39 +23,36 @@ Phase 1~3 핵심 파이프라인(GMS2 파서, LLM 트랜스파일러 + Roslyn �
 
 - [x] **Room / Instance Creation Code 트랜스파일 연동** *(Phase 2 고도화 완료)*
   - `RoomIr.CreationCodeGml`, `RoomInstanceIr.CreationCodeGml`을 LLM 트랜스파일러(`TranspileRoomCreationCodeAsync`), `UnityBootstrapperClassName` 및 Unity 씬 부트스트래퍼에 연결 완료
-- [ ] **Sound (`sounds/*.yy`) 지원**
-  - 오디오 파일(`.wav`, `.ogg`, `.mp3`) 복사 및 `AudioClip` / `GmRuntime.AudioPlaySound(...)` 매핑
-- [ ] **TileSet & TileLayer (`tilesets/*.yy`, `GMRTileLayer`) Unity 씬 생성**
-  - `GMRTileLayer` 파싱 및 의존성 그래프(`UsesTileset`) 반영 완료
-  - 남은 작업: Unity `Grid` + `Tilemap` 자동 생성
-- [ ] **Font (`fonts/*.yy`), Path, Sequence, Shader** 지원 여부 결정 및 단계적 추가
+- [x] **Sound (`sounds/*.yy`) 지원**
+  - `GmsSound`/`SoundIr` 파싱, 오디오 파일(`.wav`, `.ogg`, `.mp3`, `.aiff`, `.flac`) 복사, `GmAudioLibrary` 및 `GmRuntime.AudioPlaySound(string, ...)` 매핑 완료
+- [x] **TileSet & TileLayer (`tilesets/*.yy`, `GMRTileLayer`) Unity 씬 생성**
+  - `GmsTileset`/`TilesetIr` 파싱, 타일셋 스프라이트 슬라이싱/`Tile` 에셋 생성, RLE·비압축 타일 데이터 디코딩 및 Unity `Grid` + `Tilemap` 자동 생성 완료
+- [x] **Font (`fonts/*.yy`), Path (`paths/*.yy`), Shader (`shaders/*.yy`) 변환 지원**
+  - Font/Path/Shader 파서·IR·내보내기(`Fonts/`, `Shaders/`) 및 `GmPathComponent` 씬 배치 지원 (Sequence는 추후 단계)
 
 ---
 
 ## 3. LLM 트랜스파일러 & Roslyn 검증 고도화
 
-- [ ] **`GmBehaviour` / `GmRuntime` GML API 커버리지 확장**
-  - 완료: `audio_play_sound`(`AudioPlaySound`), `instance_nearest`(`InstanceNearest`) 및 `GmlPromptBuilder` 동기화
-  - 남은 함수: `distance_to_object`, `move_towards_point`, `draw_text`, `ds_list` / `ds_map`, `view_camera` 등
-  - 추가된 런타임 API 명세를 프롬프트(`GmlPromptBuilder`)에 계속 동기화
-- [ ] **변환 캐싱 및 증분 변환**
-  - 이미 Roslyn 검증을 통과한 스크립트/오브젝트는 `.gml` 해시가 바뀌지 않았으면 재변환을 건너뛰도록 캐시 지원
-- [ ] **Desktop 설정 영속화**
-  - 마지막으로 연 `.yyp` 경로, Provider, Endpoint, Model, PPU, MaxRepairAttempts 등을 로컬 설정 파일에 저장/복원 (API 키는 환경 변수 또는 안전한 저장소 우선)
-- [ ] **로컬 Unity `Managed` DLL 연동 테스트**
-  - `RoslynValidatorOptions.UnityManagedDllDirectory` 지정 시 실제 `UnityEngine.*.dll`을 정상 로드하는지 통합 테스트 추가
+- [x] **`GmBehaviour` / `GmRuntime` GML API 커버리지 확장**
+  - `audio_play_sound`(`AudioPlaySound`), `instance_nearest`(`InstanceNearest`), `distance_to_object`/`distance_to_point`(`DistanceToObject`/`DistanceToPoint`), `move_towards_point`/`motion_set`/`motion_add`(`MoveTowardsPoint`/`MotionSet`/`MotionAdd`), `draw_text`/`draw_set_color`/`draw_set_alpha`(`DrawText`/`DrawSetColor`/`DrawSetAlpha`), `ds_list_*`/`ds_map_*`(`DsList*`/`DsMap*`), `view_camera`/`camera_get_view_*`/`camera_set_view_*`(`ViewCamera`/`CameraGetView*`/`CameraSetView*`) 구현 및 `GmlPromptBuilder` 동기화 완료
+- [x] **변환 캐싱 및 증분 변환**
+  - 이미 Roslyn 검증을 통과한 스크립트/오브젝트/룸 생성 코드는 `.gml` 해시가 바뀌지 않았으면 재변환을 건너뛰도록 캐시(`FileTranspilationCache`) 지원 완료
+- [x] **Desktop 설정 영속화**
+  - 마지막으로 연 `.yyp` 경로, Provider, Endpoint, Model, PPU, MaxRepairAttempts, Unity Managed DLL 경로를 `UserSettingsStore`(`desktop_settings.json`)에 원자적으로 저장/복원 (API 키 제외)
+- [x] **로컬 Unity `Managed` DLL 연동 테스트**
+  - `UnityManagedDllIntegrationTests`로 `RoslynValidatorOptions.UnityManagedDllDirectory` 디스크 DLL 로드 및 폴백 동작 검증 완료
 
 ---
 
 ## 4. Unity 에디터 브릿지 (`unity-bridge/Editor/`) 고도화
 
-- [ ] **다중 프레임 스프라이트 애니메이션 자동 생성**
-  - 프레임이 2장 이상인 스프라이트(`SpriteIr.Frames`)에 대해 `.anim` (`AnimationClip`) 및 `AnimatorController` 자동 생성 후 프리팹 `Animator`에 연결
-- [ ] **배경 레이어(`GMRBackgroundLayer`) Unity 씬 배치**
-  - `GMRBackgroundLayer` 파싱(타일링·스트레치·스크롤 속도·애니메이션 FPS) 완료
-  - 남은 작업: `backgroundSpriteName`이 지정된 배경 레이어를 Unity 씬 배경 오브젝트/타일링으로 생성
-- [ ] **재임포트 병합 정책**
-  - 기존 프리팹/씬이 이미 존재할 때 덮어쓰기/보존 선택 옵션 제공
+- [x] **다중 프레임 스프라이트 애니메이션 자동 생성**
+  - 프레임이 2장 이상인 스프라이트(`SpriteIr.Frames`)에 대해 `.anim` (`AnimationClip`) 및 `AnimatorController` 자동 생성 후 프리팹 `Animator`에 연결 완료
+- [x] **배경/타일/에셋 레이어 및 오디오/패스 Unity 씬 배치**
+  - `GMRBackgroundLayer`, `GMRTileLayer`(`Grid`+`Tilemap`), `GMRAssetLayer`, `AudioListener`+`GmAudioLibrary`, `GmPathComponent` 자동 배치 완료
+- [x] **재임포트 병합 정책**
+  - `GmToUnityImporter`에 `GmReimportPolicy`(`Overwrite` / `PreserveExisting`) 및 기존 프리팹/씬 충돌 감지 다이얼로그(`DisplayDialogComplex`) 구현 완료
 
 ---
 

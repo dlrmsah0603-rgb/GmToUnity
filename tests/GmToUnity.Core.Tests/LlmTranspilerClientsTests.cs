@@ -80,6 +80,34 @@ public class LlmTranspilerClientsTests
     }
 
     [Fact]
+    public async Task GeminiLlmTranspiler_DefaultModel_UsesGeminiHelium()
+    {
+        string? capturedUri = null;
+
+        var handler = new StubHttpMessageHandler((req, _) =>
+        {
+            capturedUri = req.RequestUri?.ToString();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"candidates":[{"content":{"parts":[{"text":"{\"csharpCode\":\"namespace GmToUnity.Generated { public class ObjDefault {} }\"}"}]}}]}""",
+                    Encoding.UTF8,
+                    "application/json")
+            });
+        });
+
+        var settings = LlmProviderSettings.CreateGeminiDefault("test-key");
+        Assert.Equal("gemini-helium", LlmProviderSettings.DefaultGeminiModel);
+        Assert.Equal("gemini-helium", settings.ModelName);
+
+        var client = new GeminiLlmTranspiler(settings, new HttpClient(handler));
+        var result = await client.TranspileAsync(new TranspileRequest("obj_default", "ObjDefault", null, new Dictionary<string, string>()));
+
+        Assert.True(result.Success);
+        Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent", capturedUri);
+    }
+
+    [Fact]
     public async Task OpenAiCompatibleLlmTranspiler_SendsBearerAndJsonFormat_AndParsesChoice()
     {
         string? capturedUri = null;

@@ -27,6 +27,12 @@ public partial class App : Application
             {
                 viewModel.LoadProject(desktop.Args[0]);
             }
+            else
+            {
+                viewModel.TryRestoreLastProject();
+            }
+
+            desktop.Exit += (_, _) => viewModel.SaveSettings();
         }
 
         base.OnFrameworkInitializationCompleted();
