@@ -28,7 +28,7 @@
                          Maximum="512"
                          Increment="8"
                          FormatString="0.##"
-                         Width="96" />
+                         Width="120" />
         </StackPanel>
 
         <Button Grid.Column="2"
@@ -103,7 +103,7 @@
             CornerRadius="6"
             Padding="10,8"
             Margin="0,0,0,8">
-      <Grid ColumnDefinitions="190,*,180,180,100,200">
+      <Grid ColumnDefinitions="190,*,230,170,130,200">
         <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Provider" FontSize="11" Opacity="0.75" />
           <ComboBox ItemsSource="{Binding Settings.ProviderOptions}"
@@ -118,7 +118,23 @@
 
         <StackPanel Grid.Column="2" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Model" FontSize="11" Opacity="0.75" />
-          <TextBox Text="{Binding Settings.ModelName, Mode=TwoWay}" Watermark="e.g. gemini-2.5-flash" />
+          <Grid ColumnDefinitions="*,Auto">
+            <AutoCompleteBox Grid.Column="0"
+                             ItemsSource="{Binding Settings.AvailableModels}"
+                             Text="{Binding Settings.ModelName, Mode=TwoWay}"
+                             FilterMode="Contains"
+                             MinimumPrefixLength="0"
+                             Watermark="e.g. gemini-3.5-flash"
+                             HorizontalAlignment="Stretch"
+                             ToolTip.Tip="{Binding Settings.ModelFetchStatus}" />
+            <Button Grid.Column="1"
+                    Content="↻"
+                    Command="{Binding Settings.RefreshModelsCommand}"
+                    IsEnabled="{Binding !Settings.IsFetchingModels}"
+                    Padding="8,5"
+                    Margin="4,0,0,0"
+                    ToolTip.Tip="{Binding Settings.ModelFetchStatus}" />
+          </Grid>
         </StackPanel>
 
         <StackPanel Grid.Column="3" Spacing="4" Margin="0,0,8,0">
@@ -128,7 +144,11 @@
 
         <StackPanel Grid.Column="4" Spacing="4" Margin="0,0,8,0">
           <TextBlock Text="Max Repairs" FontSize="11" Opacity="0.75" />
-          <NumericUpDown Value="{Binding Settings.MaxRepairAttempts, Mode=TwoWay}" Minimum="0" Maximum="10" />
+          <NumericUpDown Value="{Binding Settings.MaxRepairAttempts, Mode=TwoWay}"
+                         Minimum="0"
+                         Maximum="10"
+                         FormatString="0"
+                         HorizontalAlignment="Stretch" />
         </StackPanel>
 
         <StackPanel Grid.Column="5" Spacing="4">

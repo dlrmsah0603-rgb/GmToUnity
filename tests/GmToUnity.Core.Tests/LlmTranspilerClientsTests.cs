@@ -127,6 +127,107 @@ public class LlmTranspilerClientsTests
         Assert.Contains("ObjLocal", result.CSharpCode);
     }
 
+    [Fact]
+    public async Task LlmModelDiscoveryService_Gemini_FiltersGenerateContentAndStripsPrefix()
+    {
+        string? capturedUri = null;
+        string? capturedApiKey = null;
+
+        var responseJson = """
+            {
+              "models": [
+                {
+                  "name": "models/gemini-3.5-flash",
+                  "supportedGenerationMethods": ["generateContent", "countTokens"]
+                },
+                {
+                  "name": "models/gemini-3.5-flash-lite",
+                  "supportedGenerationMethods": ["generateContent"]
+                },
+                {
+                  "name": "models/text-embedding-004",
+                  "supportedGenerationMethods": ["embedContent"]
+                }
+              ]
+            }
+            """;
+
+        var handler = new StubHttpMessageHandler((req, _) =>
+        {
+            capturedUri = req.RequestUri?.ToString();
+            capturedApiKey = req.Headers.TryGetValues("x-goog-api-key", out var vals) ? vals.FirstOrDefault() : null;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(responseJson, Encoding.UTF8, "application/json")
+            });
+        });
+
+        var service = new LlmModelDiscoveryService(new HttpClient(handler));
+        var result = await service.ListModelsAsync(LlmProviderSettings.CreateGeminiDefault("test-key"));
+
+        Assert.True(result.Success);
+        Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models", capturedUri);
+        Assert.Equal("test-key", capturedApiKey);
+        Assert.Equal(["gemini-3.5-flash", "gemini-3.5-flash-lite"], result.Models);
+    }
+
+    [Fact]
+    public async Task LlmModelDiscoveryService_Gemini_MissingApiKey_ReturnsFailure()
+    {
+        var service = new LlmModelDiscoveryService();
+        var result = await service.ListModelsAsync(LlmProviderSettings.CreateGeminiDefault(""));
+
+        Assert.False(result.Success);
+        Assert.Empty(result.Models);
+    }
+
+    [Fact]
+    public async Task LlmModelDiscoveryService_OpenAiCompatible_DerivesModelsUrlAndParsesIds()
+    {
+        string? capturedUri = null;
+        string? capturedAuth = null;
+
+        var responseJson = """
+            {
+              "data": [
+                { "id": "qwen2.5-coder:14b" },
+                { "id": "llama3.1:8b" }
+              ]
+            }
+            """;
+
+        var handler = new StubHttpMessageHandler((req, _) =>
+        {
+            capturedUri = req.RequestUri?.ToString();
+            capturedAuth = req.Headers.Authorization?.ToString();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(responseJson, Encoding.UTF8, "application/json")
+            });
+        });
+
+        var service = new LlmModelDiscoveryService(new HttpClient(handler));
+        var result = await service.ListModelsAsync(LlmProviderSettings.CreateOllamaDefault(
+            "qwen2.5-coder:14b",
+            "http://localhost:11434/v1/chat/completions",
+            "local-token"));
+
+        Assert.True(result.Success);
+        Assert.Equal("http://localhost:11434/v1/models", capturedUri);
+        Assert.Equal("Bearer local-token", capturedAuth);
+        Assert.Equal(["llama3.1:8b", "qwen2.5-coder:14b"], result.Models);
+    }
+
+    [Fact]
+    public async Task LlmModelDiscoveryService_Mock_ReturnsDefaultMockModel()
+    {
+        var service = new LlmModelDiscoveryService();
+        var result = await service.ListModelsAsync(LlmProviderSettings.CreateMockDefault());
+
+        Assert.True(result.Success);
+        Assert.Equal([LlmProviderSettings.DefaultMockModel], result.Models);
+    }
+
     private sealed class StubHttpMessageHandler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
     {

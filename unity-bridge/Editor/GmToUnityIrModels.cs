@@ -126,7 +126,24 @@ namespace GmToUnity.EditorBridge
         public bool visible = true;
         public GmColorRgbaDto color = new GmColorRgbaDto();
         public string backgroundSpriteName = string.Empty;
+        public GmRoomBackgroundLayerIrDto background;
         public List<GmRoomInstanceIrDto> instances = new List<GmRoomInstanceIrDto>();
+    }
+
+    [Serializable]
+    public sealed class GmRoomBackgroundLayerIrDto
+    {
+        public string spriteName = string.Empty;
+        public GmColorRgbaDto color = new GmColorRgbaDto();
+        public bool hTiled;
+        public bool vTiled;
+        public bool stretch;
+        public float hSpeed;
+        public float vSpeed;
+        public float offsetX;
+        public float offsetY;
+        public float animationFps = 15f;
+        public int animationSpeedType;
     }
 
     [Serializable]

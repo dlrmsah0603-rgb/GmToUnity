@@ -3,6 +3,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+using UnityEngine.InputSystem;
+#endif
 
 namespace GmToUnity.Runtime
 {
@@ -40,17 +43,125 @@ namespace GmToUnity.Runtime
             return defaultValue;
         }
 
-        public static bool KeyboardCheck(KeyCode key) => Input.GetKey(key);
+        public static bool KeyboardCheck(KeyCode key)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var kb = Keyboard.current;
+            if (kb == null) return false;
+            var mapped = MapKeyCode(key);
+            return mapped != Key.None && kb[mapped].isPressed;
+#else
+            return Input.GetKey(key);
+#endif
+        }
 
-        public static bool KeyboardCheckPressed(KeyCode key) => Input.GetKeyDown(key);
+        public static bool KeyboardCheckPressed(KeyCode key)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var kb = Keyboard.current;
+            if (kb == null) return false;
+            var mapped = MapKeyCode(key);
+            return mapped != Key.None && kb[mapped].wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(key);
+#endif
+        }
 
-        public static bool KeyboardCheckReleased(KeyCode key) => Input.GetKeyUp(key);
+        public static bool KeyboardCheckReleased(KeyCode key)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var kb = Keyboard.current;
+            if (kb == null) return false;
+            var mapped = MapKeyCode(key);
+            return mapped != Key.None && kb[mapped].wasReleasedThisFrame;
+#else
+            return Input.GetKeyUp(key);
+#endif
+        }
 
-        public static bool MouseCheckButton(int button) => Input.GetMouseButton(button);
+        public static bool MouseCheckButton(int button)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var mouse = Mouse.current;
+            if (mouse == null) return false;
+            return button switch
+            {
+                0 => mouse.leftButton.isPressed,
+                1 => mouse.rightButton.isPressed,
+                2 => mouse.middleButton.isPressed,
+                _ => false
+            };
+#else
+            return Input.GetMouseButton(button);
+#endif
+        }
 
-        public static bool MouseCheckButtonPressed(int button) => Input.GetMouseButtonDown(button);
+        public static bool MouseCheckButtonPressed(int button)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var mouse = Mouse.current;
+            if (mouse == null) return false;
+            return button switch
+            {
+                0 => mouse.leftButton.wasPressedThisFrame,
+                1 => mouse.rightButton.wasPressedThisFrame,
+                2 => mouse.middleButton.wasPressedThisFrame,
+                _ => false
+            };
+#else
+            return Input.GetMouseButtonDown(button);
+#endif
+        }
 
-        public static bool MouseCheckButtonReleased(int button) => Input.GetMouseButtonUp(button);
+        public static bool MouseCheckButtonReleased(int button)
+        {
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            var mouse = Mouse.current;
+            if (mouse == null) return false;
+            return button switch
+            {
+                0 => mouse.leftButton.wasReleasedThisFrame,
+                1 => mouse.rightButton.wasReleasedThisFrame,
+                2 => mouse.middleButton.wasReleasedThisFrame,
+                _ => false
+            };
+#else
+            return Input.GetMouseButtonUp(button);
+#endif
+        }
+
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+        private static Key MapKeyCode(KeyCode keyCode) => keyCode switch
+        {
+            KeyCode.LeftArrow => Key.LeftArrow,
+            KeyCode.RightArrow => Key.RightArrow,
+            KeyCode.UpArrow => Key.UpArrow,
+            KeyCode.DownArrow => Key.DownArrow,
+            KeyCode.Space => Key.Space,
+            KeyCode.Return => Key.Enter,
+            KeyCode.Escape => Key.Escape,
+            KeyCode.LeftShift => Key.LeftShift,
+            KeyCode.RightShift => Key.RightShift,
+            KeyCode.LeftControl => Key.LeftCtrl,
+            KeyCode.RightControl => Key.RightCtrl,
+            KeyCode.LeftAlt => Key.LeftAlt,
+            KeyCode.RightAlt => Key.RightAlt,
+            KeyCode.Backspace => Key.Backspace,
+            KeyCode.Tab => Key.Tab,
+            KeyCode.A => Key.A, KeyCode.B => Key.B, KeyCode.C => Key.C, KeyCode.D => Key.D,
+            KeyCode.E => Key.E, KeyCode.F => Key.F, KeyCode.G => Key.G, KeyCode.H => Key.H,
+            KeyCode.I => Key.I, KeyCode.J => Key.J, KeyCode.K => Key.K, KeyCode.L => Key.L,
+            KeyCode.M => Key.M, KeyCode.N => Key.N, KeyCode.O => Key.O, KeyCode.P => Key.P,
+            KeyCode.Q => Key.Q, KeyCode.R => Key.R, KeyCode.S => Key.S, KeyCode.T => Key.T,
+            KeyCode.U => Key.U, KeyCode.V => Key.V, KeyCode.W => Key.W, KeyCode.X => Key.X,
+            KeyCode.Y => Key.Y, KeyCode.Z => Key.Z,
+            KeyCode.Alpha0 => Key.Digit0, KeyCode.Alpha1 => Key.Digit1, KeyCode.Alpha2 => Key.Digit2,
+            KeyCode.Alpha3 => Key.Digit3, KeyCode.Alpha4 => Key.Digit4, KeyCode.Alpha5 => Key.Digit5,
+            KeyCode.Alpha6 => Key.Digit6, KeyCode.Alpha7 => Key.Digit7, KeyCode.Alpha8 => Key.Digit8,
+            KeyCode.Alpha9 => Key.Digit9,
+            _ => Key.None
+        };
+#endif
 
         public static float Sign(float value)
         {

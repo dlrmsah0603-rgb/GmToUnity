@@ -42,7 +42,19 @@ public static class GmlPromptBuilder
              * Math & RNG: `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDistance(float x1, float y1, float x2, float y2)`, `GmRuntime.PointDirection(float x1, float y1, float x2, float y2)`, `GmRuntime.LengthDirX(float len, float dirDeg)`, `GmRuntime.LengthDirY(float len, float dirDeg)`, `GmRuntime.RandomRange(float min, float max)`, `GmRuntime.IRandomRange(int minInclusive, int maxInclusive)`, `GmRuntime.Choose<T>(params T[] items)`.
              * Globals & Rooms: `GmRuntime.SetGlobal(string key, object? value)`, `GmRuntime.GetGlobal<T>(string key, T defaultValue = default!)`, `GmRuntime.RoomGoto(string sceneName)`, `GmRuntime.RoomRestart()`, `GmRuntime.RoomGotoNext()`.
              * Instances & Audio: `GmRuntime.InstanceExists<T>()`, `GmRuntime.InstanceNumber<T>()`, `GmRuntime.InstanceNearest<T>(float x, float y)`, `GmRuntime.AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)`.
-        7. Do NOT invent unreferenced Unity types or leave TODO placeholders that break compilation. Declare instance variables initialized in `OnCreate()` as C# fields on the class.
+        7. COORDINATE SYSTEM & UNITS (CRITICAL):
+           - GMS2 uses a **Y-Down pixel** coordinate system; Unity uses **Y-Up world units** scaled by the project's `PPU` (Pixels Per Unit, given in Project Symbol Context; default `32f`).
+           - ALWAYS divide pixel offsets, distances, speeds, and grid steps by `PPU` (e.g. `const float Ppu = 32f;` or the exact project PPU).
+           - ALWAYS invert the Y sign for vertical movement, vertical speed, gravity, and vertical collision offsets:
+             * GMS2 `y += -100;` (move UP 100px) -> Unity `y += 100f / Ppu;`
+             * GMS2 `y += 100;` (move DOWN 100px) -> Unity `y += -100f / Ppu;`
+             * GMS2 `x += 100;` (move RIGHT 100px) -> Unity `x += 100f / Ppu;`
+             * GMS2 `instance_place(x + dx, y + dy, obj_wall)` -> Unity `PlaceMeeting<ObjWall>(x + (dx / Ppu), y - (dy / Ppu))`
+           - When converting GMS2 `Key Press` / `Key Release` / `Keyboard` events, map Windows virtual key codes:
+             * `37` -> `GmRuntime.VkLeft`, `38` -> `GmRuntime.VkUp`, `39` -> `GmRuntime.VkRight`, `40` -> `GmRuntime.VkDown`
+             * `32` -> `GmRuntime.VkSpace`, `13` -> `GmRuntime.VkEnter`, `27` -> `GmRuntime.VkEscape`
+           - For GMS2 DnD (`/// @DnDAction`) comments, convert the resulting GML logic faithfully while omitting redundant comment metadata.
+        8. Do NOT invent unreferenced Unity types or leave TODO placeholders that break compilation. Declare instance variables initialized in `OnCreate()` as C# fields on the class.
 
         OUTPUT FORMAT:
         Return ONLY valid JSON matching this exact schema (no markdown commentary outside JSON):
@@ -120,6 +132,7 @@ public static class GmlPromptBuilder
     public static string BuildProjectContextSummary(ProjectIr project)
     {
         var sb = new StringBuilder();
+        sb.AppendLine($"PixelsPerUnit (PPU): {project.Options.PixelsPerUnit:0.##}f (1 Unity unit = {project.Options.PixelsPerUnit:0.##} GMS2 pixels; convert dx -> dx/PPU, dy -> -dy/PPU)");
         if (project.Objects.Count > 0)
         {
             sb.AppendLine("Objects (GMS -> C# class):");

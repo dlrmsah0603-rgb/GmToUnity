@@ -32,6 +32,20 @@ public partial class TranspileSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _unityManagedDllDir = string.Empty;
 
+    [ObservableProperty]
+    private bool _isFetchingModels;
+
+    [ObservableProperty]
+    private string _modelFetchStatus = "Click ↻ to load available models from the selected provider";
+
+    private readonly LlmModelDiscoveryService _modelDiscoveryService = new();
+
+    public ObservableCollection<string> AvailableModels { get; } =
+    [
+        LlmProviderSettings.DefaultGeminiModel,
+        "gemini-3.5-flash-lite"
+    ];
+
     public ObservableCollection<string> ProviderOptions { get; } =
     [
         "Gemini API",
@@ -43,6 +57,59 @@ public partial class TranspileSettingsViewModel : ObservableObject
     private void ToggleSettings()
     {
         IsSettingsVisible = !IsSettingsVisible;
+    }
+
+    [RelayCommand]
+    private async Task RefreshModelsAsync()
+    {
+        if (IsFetchingModels)
+        {
+            return;
+        }
+
+        IsFetchingModels = true;
+        ModelFetchStatus = "Loading models...";
+
+        try
+        {
+            var settings = BuildLlmProviderSettings();
+            var result = await _modelDiscoveryService.ListModelsAsync(settings);
+
+            if (!result.Success)
+            {
+                ModelFetchStatus = result.ErrorMessage ?? "Failed to load models.";
+                return;
+            }
+
+            var currentModel = ModelName;
+            AvailableModels.Clear();
+            foreach (var model in result.Models)
+            {
+                AvailableModels.Add(model);
+            }
+
+            if (AvailableModels.Count == 0)
+            {
+                ModelFetchStatus = "No compatible models returned by the endpoint.";
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(currentModel) &&
+                AvailableModels.Contains(currentModel))
+            {
+                ModelName = currentModel;
+            }
+            else if (string.IsNullOrWhiteSpace(currentModel) || SelectedProviderIndex == 2)
+            {
+                ModelName = AvailableModels[0];
+            }
+
+            ModelFetchStatus = $"Loaded {AvailableModels.Count} models.";
+        }
+        finally
+        {
+            IsFetchingModels = false;
+        }
     }
 
     partial void OnSelectedProviderIndexChanged(int value)
@@ -67,6 +134,10 @@ public partial class TranspileSettingsViewModel : ObservableObject
             {
                 ApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? string.Empty;
             }
+
+            AvailableModels.Clear();
+            AvailableModels.Add(LlmProviderSettings.DefaultGeminiModel);
+            AvailableModels.Add("gemini-3.5-flash-lite");
         }
         else if (value == 1)
         {
@@ -83,11 +154,17 @@ public partial class TranspileSettingsViewModel : ObservableObject
             {
                 ModelName = LlmProviderSettings.DefaultOpenAiModel;
             }
+
+            AvailableModels.Clear();
+            AvailableModels.Add(LlmProviderSettings.DefaultOpenAiModel);
         }
         else if (value == 2)
         {
             ApiEndpoint = "mock://local";
             ModelName = LlmProviderSettings.DefaultMockModel;
+
+            AvailableModels.Clear();
+            AvailableModels.Add(LlmProviderSettings.DefaultMockModel);
         }
     }
 

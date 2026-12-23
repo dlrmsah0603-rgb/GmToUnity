@@ -94,7 +94,7 @@ namespace GmToUnity.EditorBridge
 
                 var spriteLookup = ImportSprites(projectIr, packageAssetRoot);
                 var prefabLookup = BuildPrefabs(projectIr, packageAssetRoot, spriteLookup);
-                var scenePaths = BuildScenes(projectIr, packageAssetRoot, prefabLookup);
+                var scenePaths = BuildScenes(projectIr, packageAssetRoot, prefabLookup, spriteLookup);
 
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
@@ -312,10 +312,23 @@ namespace GmToUnity.EditorBridge
         private static List<string> BuildScenes(
             GmProjectIrDto ir,
             string packageAssetRoot,
-            Dictionary<string, GameObject> prefabLookup)
+            Dictionary<string, GameObject> prefabLookup,
+            Dictionary<string, Sprite> spriteLookup)
         {
             var scenesFolder = packageAssetRoot + "/Scenes";
             EnsureUnityFolderExists(scenesFolder);
+
+            var spriteDtos = new Dictionary<string, GmSpriteIrDto>(StringComparer.OrdinalIgnoreCase);
+            if (ir.sprites != null)
+            {
+                foreach (var s in ir.sprites)
+                {
+                    if (s != null && !string.IsNullOrEmpty(s.name))
+                    {
+                        spriteDtos[s.name] = s;
+                    }
+                }
+            }
 
             var savedScenePaths = new List<string>();
             var buildScenes = new List<EditorBuildSettingsScene>();
@@ -368,6 +381,11 @@ namespace GmToUnity.EditorBridge
 
                         var layerGo = new GameObject(string.IsNullOrEmpty(layer.name) ? "Layer" : layer.name);
                         layerGo.SetActive(layer.visible);
+
+                        if (string.Equals(layer.layerType, "GMRBackgroundLayer", StringComparison.OrdinalIgnoreCase))
+                        {
+                            PopulateBackgroundLayer(layerGo, room, layer, spriteLookup, spriteDtos, ir.options);
+                        }
 
                         if (layer.instances == null)
                         {
@@ -451,6 +469,104 @@ namespace GmToUnity.EditorBridge
 
             collider.size = new Vector2(widthPx / ppu, heightPx / ppu);
             collider.offset = new Vector2((centerX - sprite.originX) / ppu, (sprite.originY - centerY) / ppu);
+        }
+
+        private static void PopulateBackgroundLayer(
+            GameObject layerGo,
+            GmRoomIrDto room,
+            GmRoomLayerIrDto layer,
+            Dictionary<string, Sprite> spriteLookup,
+            Dictionary<string, GmSpriteIrDto> spriteDtos,
+            GmConversionOptionsDto options)
+        {
+            var bg = layer.background;
+            var spriteName = bg != null && !string.IsNullOrEmpty(bg.spriteName)
+                ? bg.spriteName
+                : layer.backgroundSpriteName;
+
+            if (string.IsNullOrEmpty(spriteName) || !spriteLookup.TryGetValue(spriteName, out var sprite))
+            {
+                return;
+            }
+
+            spriteDtos.TryGetValue(spriteName, out var spriteDto);
+            var ppu = options != null && options.pixelsPerUnit > 0f ? options.pixelsPerUnit : 32f;
+            var spriteW = spriteDto != null && spriteDto.unityWidth > 0f
+                ? spriteDto.unityWidth
+                : (spriteDto != null && spriteDto.width > 0 ? spriteDto.width / ppu : room.unityWidth);
+            var spriteH = spriteDto != null && spriteDto.unityHeight > 0f
+                ? spriteDto.unityHeight
+                : (spriteDto != null && spriteDto.height > 0 ? spriteDto.height / ppu : room.unityHeight);
+
+            var tint = bg != null && bg.color != null
+                ? bg.color.ToUnityColor()
+                : (layer.color != null ? layer.color.ToUnityColor() : Color.white);
+
+            var hTiled = bg != null && bg.hTiled;
+            var vTiled = bg != null && bg.vTiled;
+            var stretch = bg != null && bg.stretch;
+            var offsetX = bg != null ? bg.offsetX / ppu : 0f;
+            var offsetY = bg != null ? bg.offsetY / ppu : 0f;
+            var pivotX = spriteDto != null ? spriteDto.pivotX : 0.5f;
+            var pivotY = spriteDto != null ? spriteDto.pivotY : 0.5f;
+
+            var tileCols = hTiled && spriteW > 0f ? Math.Max(1, (int)Math.Ceiling(room.unityWidth / spriteW)) : 1;
+            var tileRows = vTiled && spriteH > 0f ? Math.Max(1, (int)Math.Ceiling(room.unityHeight / spriteH)) : 1;
+            var useTiling = (hTiled || vTiled) && !stretch && (tileCols * tileRows <= 256);
+
+            if (useTiling)
+            {
+                for (var row = 0; row < tileRows; row++)
+                {
+                    for (var col = 0; col < tileCols; col++)
+                    {
+                        var tileGo = new GameObject(string.Format("BgTile_{0}_{1}", col, row));
+                        tileGo.transform.SetParent(layerGo.transform, worldPositionStays: false);
+                        var leftX = offsetX + (col * spriteW);
+                        var topY = room.unityHeight - offsetY - (row * spriteH);
+                        tileGo.transform.position = new Vector3(
+                            leftX + (spriteW * pivotX),
+                            topY - (spriteH * (1f - pivotY)),
+                            0f);
+
+                        var sr = tileGo.AddComponent<SpriteRenderer>();
+                        sr.sprite = sprite;
+                        sr.color = tint;
+                        sr.sortingOrder = layer.sortingOrder;
+                    }
+                }
+
+                return;
+            }
+
+            var bgGo = new GameObject(spriteName);
+            bgGo.transform.SetParent(layerGo.transform, worldPositionStays: false);
+
+            var scaleX = 1f;
+            var scaleY = 1f;
+            if (stretch && spriteW > 0f && spriteH > 0f && room.unityWidth > 0f && room.unityHeight > 0f)
+            {
+                scaleX = room.unityWidth / spriteW;
+                scaleY = room.unityHeight / spriteH;
+                bgGo.transform.position = new Vector3(
+                    room.unityWidth * pivotX,
+                    room.unityHeight * pivotY,
+                    0f);
+            }
+            else
+            {
+                bgGo.transform.position = new Vector3(
+                    offsetX + (spriteW * pivotX),
+                    room.unityHeight - offsetY - (spriteH * (1f - pivotY)),
+                    0f);
+            }
+
+            bgGo.transform.localScale = new Vector3(scaleX, scaleY, 1f);
+
+            var bgSr = bgGo.AddComponent<SpriteRenderer>();
+            bgSr.sprite = sprite;
+            bgSr.color = tint;
+            bgSr.sortingOrder = layer.sortingOrder;
         }
 
         private static Color ResolveRoomBackgroundColor(GmRoomIrDto room)
