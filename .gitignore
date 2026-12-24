@@ -7,6 +7,7 @@ TestResults/
 *.coveragexml
 publish/
 artifacts/
+release/
 .avalonia-build-tasks/
 
 ## Local export & generated Unity bundles
