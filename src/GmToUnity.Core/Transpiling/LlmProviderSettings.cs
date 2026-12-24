@@ -21,7 +21,7 @@ public sealed class LlmProviderSettings
     public string ModelName { get; set; } = DefaultGeminiModel;
     public float Temperature { get; set; } = 0.1f;
     public int MaxRepairAttempts { get; set; } = 3;
-    public int TimeoutSeconds { get; set; } = 120;
+    public int TimeoutSeconds { get; set; } = 240;
 
     public static LlmProviderSettings CreateGeminiDefault(
         string apiKey = "",

@@ -213,7 +213,22 @@ namespace GmToUnity.Runtime
 
         public T InstanceCreateLayer<T>(float spawnX, float spawnY, string layerName = "Instances") where T : GmBehaviour
         {
-            var go = new GameObject(typeof(T).Name);
+            GameObject go;
+            if (GmRuntime.TryGetPrefab<T>(out var prefab) && prefab != null)
+            {
+                go = UnityEngine.Object.Instantiate(prefab, new Vector3(spawnX, spawnY, 0f), Quaternion.identity);
+                go.name = typeof(T).Name;
+                var existingSr = go.GetComponent<SpriteRenderer>();
+                if (existingSr != null && !string.IsNullOrEmpty(layerName))
+                {
+                    existingSr.sortingLayerName = layerName;
+                }
+
+                var existingInstance = go.GetComponent<T>();
+                return existingInstance != null ? existingInstance : go.AddComponent<T>();
+            }
+
+            go = new GameObject(typeof(T).Name);
             go.transform.position = new Vector3(spawnX, spawnY, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sortingLayerName = layerName;
@@ -222,7 +237,28 @@ namespace GmToUnity.Runtime
 
         public T InstanceCreateDepth<T>(float spawnX, float spawnY, int targetDepth) where T : GmBehaviour
         {
-            var go = new GameObject(typeof(T).Name);
+            GameObject go;
+            if (GmRuntime.TryGetPrefab<T>(out var prefab) && prefab != null)
+            {
+                go = UnityEngine.Object.Instantiate(prefab, new Vector3(spawnX, spawnY, 0f), Quaternion.identity);
+                go.name = typeof(T).Name;
+                var existingSr = go.GetComponent<SpriteRenderer>();
+                if (existingSr != null)
+                {
+                    existingSr.sortingOrder = -targetDepth;
+                }
+
+                var existingInstance = go.GetComponent<T>();
+                if (existingInstance == null)
+                {
+                    existingInstance = go.AddComponent<T>();
+                }
+
+                existingInstance.depth = targetDepth;
+                return existingInstance;
+            }
+
+            go = new GameObject(typeof(T).Name);
             go.transform.position = new Vector3(spawnX, spawnY, 0f);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sortingOrder = -targetDepth;

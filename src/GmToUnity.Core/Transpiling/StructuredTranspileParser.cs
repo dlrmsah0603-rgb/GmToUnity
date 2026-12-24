@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace GmToUnity.Core.Transpiling;
 
@@ -51,7 +53,10 @@ public static partial class StructuredTranspileParser
             var code = codeFenceMatch.Groups["code"].Value.Trim();
             if (!string.IsNullOrWhiteSpace(code))
             {
-                payload = new StructuredTranspilePayload(code, [], ["Parsed from markdown code fence fallback."]);
+                payload = new StructuredTranspilePayload(
+                    FormatCSharpIfSingleLine(code),
+                    [],
+                    ["Parsed from markdown code fence fallback."]);
                 return true;
             }
         }
@@ -61,7 +66,10 @@ public static partial class StructuredTranspileParser
             trimmed.Contains("class ", StringComparison.Ordinal) ||
             trimmed.Contains("Shader \"", StringComparison.Ordinal))
         {
-            payload = new StructuredTranspilePayload(trimmed, [], ["Parsed from raw source text fallback."]);
+            payload = new StructuredTranspilePayload(
+                FormatCSharpIfSingleLine(trimmed),
+                [],
+                ["Parsed from raw source text fallback."]);
             return true;
         }
 
@@ -100,7 +108,7 @@ public static partial class StructuredTranspileParser
             }
 
             payload = new StructuredTranspilePayload(
-                resolvedCode.Trim(),
+                FormatCSharpIfSingleLine(resolvedCode.Trim()),
                 dto.RequiredComponents ?? [],
                 dto.Notes ?? []);
             return true;
@@ -108,6 +116,53 @@ public static partial class StructuredTranspileParser
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Formats C# source using Roslyn when an LLM returns collapsed single-line code.
+    /// Leaves shaders and multi-line code untouched.
+    /// </summary>
+    public static string FormatCSharpIfSingleLine(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code) ||
+            code.Contains("Shader \"", StringComparison.Ordinal))
+        {
+            return code;
+        }
+
+        var lineCount = 1;
+        for (var i = 0; i < code.Length; i++)
+        {
+            if (code[i] == '\n')
+            {
+                lineCount++;
+                if (lineCount > 2)
+                {
+                    return code;
+                }
+            }
+        }
+
+        if (code.Length < 80 || (!code.Contains(';') && !code.Contains('{')))
+        {
+            return code;
+        }
+
+        try
+        {
+            var tree = CSharpSyntaxTree.ParseText(code);
+            if (tree.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return code;
+            }
+
+            var formatted = tree.GetRoot().NormalizeWhitespace().ToFullString().Trim();
+            return string.IsNullOrWhiteSpace(formatted) ? code : formatted;
+        }
+        catch
+        {
+            return code;
         }
     }
 

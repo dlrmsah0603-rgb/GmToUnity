@@ -67,6 +67,16 @@ public partial class TranspileProgressViewModel : ObservableObject
         Logs.Clear();
     }
 
+    public string GetLogsText() => string.Join(Environment.NewLine, Logs);
+
+    public void ExportLogsToFile(string filePath)
+    {
+        var text = GetLogsText();
+        File.WriteAllText(filePath, text);
+        StatusMessage = $"Exported {Logs.Count} log line(s) to {Path.GetFileName(filePath)}.";
+        AddLog($"Exported log ({Logs.Count} lines) -> {filePath}");
+    }
+
     public void NotifyProjectStateChanged()
     {
         TranspileSelectedCommand.NotifyCanExecuteChanged();
@@ -142,11 +152,29 @@ public partial class TranspileProgressViewModel : ObservableObject
                 includeRoomCreationCode: true);
 
             var passed = results.Count(r => r.Success);
+            var failed = results.Where(r => !r.Success).ToList();
             var cachedCount = results.Count(r => r.FromCache);
-            StatusMessage = cachedCount > 0
-                ? $"Transpiled {passed}/{results.Count} resources ({cachedCount} cached)."
-                : $"Transpiled {passed}/{results.Count} resources successfully.";
-            AddLog($"Batch transpilation complete: {passed}/{results.Count} passed Roslyn verification ({cachedCount} cached).");
+            StatusMessage = failed.Count > 0
+                ? $"Transpiled {passed}/{results.Count} resources ({failed.Count} failed, {cachedCount} cached)."
+                : cachedCount > 0
+                    ? $"Transpiled {passed}/{results.Count} resources ({cachedCount} cached)."
+                    : $"Transpiled {passed}/{results.Count} resources successfully.";
+            AddLog($"Batch transpilation complete: {passed}/{results.Count} passed Roslyn verification ({failed.Count} failed, {cachedCount} cached).");
+
+            if (failed.Count > 0)
+            {
+                AddLog($"[FAILED SUMMARY] {failed.Count} resource(s) failed:");
+                foreach (var item in failed)
+                {
+                    var lastAttempt = item.Attempts.LastOrDefault();
+                    var reason = !string.IsNullOrWhiteSpace(lastAttempt?.TranspilerError)
+                        ? lastAttempt.TranspilerError
+                        : lastAttempt?.Validation.Diagnostics.FirstOrDefault() is { } diag
+                            ? $"{diag.Id}: {diag.Message}"
+                            : "Unknown error";
+                    AddLog($"  - {item.ResourceName} ({item.UnityClassName}): {reason}");
+                }
+            }
 
             if (_explorer.SelectedObject is not null)
             {

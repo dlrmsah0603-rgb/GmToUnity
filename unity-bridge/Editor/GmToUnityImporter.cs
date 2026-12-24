@@ -1225,6 +1225,11 @@ namespace GmToUnity.EditorBridge
                     PopulateAudioLibrary(ir, soundLookup);
                 }
 
+                if (prefabLookup.Count > 0)
+                {
+                    PopulatePrefabLibrary(ir, prefabLookup);
+                }
+
                 if (ir.paths != null && ir.paths.Count > 0)
                 {
                     PopulateScenePaths(ir);
@@ -1333,6 +1338,33 @@ namespace GmToUnity.EditorBridge
             }
 
             return savedScenePaths;
+        }
+
+        private static void PopulatePrefabLibrary(GmProjectIrDto ir, Dictionary<string, GameObject> prefabLookup)
+        {
+            var prefabGo = new GameObject("GmPrefabLibrary");
+            var library = prefabGo.AddComponent<GmPrefabLibrary>();
+
+            if (ir.objects != null)
+            {
+                foreach (var objDto in ir.objects)
+                {
+                    if (objDto == null || string.IsNullOrEmpty(objDto.name))
+                    {
+                        continue;
+                    }
+
+                    if (prefabLookup.TryGetValue(objDto.name, out var prefab) && prefab != null)
+                    {
+                        library.prefabs.Add(new GmPrefabEntry
+                        {
+                            objectName = objDto.name,
+                            className = !string.IsNullOrEmpty(objDto.unityClassName) ? objDto.unityClassName : prefab.name,
+                            prefab = prefab
+                        });
+                    }
+                }
+            }
         }
 
         private static void PopulateAudioLibrary(GmProjectIrDto ir, Dictionary<string, AudioClip> soundLookup)

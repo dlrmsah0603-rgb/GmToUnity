@@ -27,6 +27,7 @@ public static class GmlPromptBuilder
              * Alarm N -> `protected override void OnAlarm(int index)` with `if (index == N) { ... }` (combine all alarms into one `OnAlarm` override)
              * Destroy -> `protected override void OnDestroyEvent()`
              * Collision (<Target>) -> `protected override void OnGmCollision(GmBehaviour other)` checking `if (other is <TargetUnityClass> ...)`
+             * Left Pressed / Mouse Click on object -> `private void OnMouseDown()` (NEVER use `PlaceMeeting<SelfClass>(x, y)` to check mouse clicks; `PlaceMeeting` excludes `this.gameObject` and is always false)
              * Draw -> `protected override void DrawSelf()` or `DrawSelf()` inside `OnEndStep()` / omit trivial `draw_self()` because `SpriteRenderer` renders automatically.
            - Map `event_inherited()` to `base.OnCreate()`, `base.OnStep()`, etc., matching the current event.
         4. For GMS2 Scripts (global functions):
@@ -39,7 +40,7 @@ public static class GmlPromptBuilder
            - `GmBehaviour` public methods (usable from both Object subclasses and static Scripts): `PlaceMeeting<T>(float x, float y)`, `InstanceCreateLayer<T>(float x, float y, string layer = "Instances")`, `InstanceCreateDepth<T>(float x, float y, int depth)`, `InstanceDestroy()`, `SetVelocity(Vector2)`, `GetVelocity()`, `DistanceToPoint(float x, float y)`, `DistanceToObject<T>()`, `DistanceToObject(GmBehaviour? other)`, `MoveTowardsPoint(float x, float y, float speed)`, `MotionSet(float dirDeg, float speed)`, `MotionAdd(float dirDeg, float speed)`.
            - `GmRuntime` helpers:
              * Input: `GmRuntime.KeyboardCheck(KeyCode)`, `GmRuntime.KeyboardCheckPressed(KeyCode)`, `GmRuntime.KeyboardCheckReleased(KeyCode)`, `GmRuntime.MouseCheckButton(int)`, `GmRuntime.MouseCheckButtonPressed(int)`, `GmRuntime.MouseCheckButtonReleased(int)`, `GmRuntime.VkLeft`, `GmRuntime.VkRight`, `GmRuntime.VkUp`, `GmRuntime.VkDown`, `GmRuntime.VkSpace`, `GmRuntime.VkEnter`, `GmRuntime.VkEscape`, `GmRuntime.VkShift`, `GmRuntime.VkControl`, `GmRuntime.VkAlt`.
-             * Math & RNG: `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDistance(float x1, float y1, float x2, float y2)`, `GmRuntime.PointDirection(float x1, float y1, float x2, float y2)`, `GmRuntime.LengthDirX(float len, float dirDeg)`, `GmRuntime.LengthDirY(float len, float dirDeg)`, `GmRuntime.RandomRange(float min, float max)`, `GmRuntime.IRandomRange(int minInclusive, int maxInclusive)`, `GmRuntime.Choose<T>(params T[] items)`.
+             * Math & RNG: `GmRuntime.Sign(float)`, `GmRuntime.Clamp(float, float, float)`, `GmRuntime.Lerp(float, float, float)`, `GmRuntime.PointDistance(float x1, float y1, float x2, float y2)`, `GmRuntime.PointDirection(float x1, float y1, float x2, float y2)`, `GmRuntime.LengthDirX(float len, float dirDeg)`, `GmRuntime.LengthDirY(float len, float dirDeg)`, `GmRuntime.RandomRange(float min, float max)`, `GmRuntime.IRandomRange(int minInclusive, int maxInclusive)`, `GmRuntime.Choose<T>(params T[] items)`, `GmRuntime.GmsYToUnityY(float gmsY, float pixelsPerUnit)`.
              * Globals & Rooms: `GmRuntime.SetGlobal(string key, object? value)`, `GmRuntime.GetGlobal<T>(string key, T defaultValue = default!)`, `GmRuntime.RoomGoto(string sceneName)`, `GmRuntime.RoomRestart()`, `GmRuntime.RoomGotoNext()`.
              * Instances & Audio: `GmRuntime.InstanceExists<T>()`, `GmRuntime.InstanceNumber<T>()`, `GmRuntime.InstanceNearest<T>(float x, float y)`, `GmRuntime.AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)`, `GmRuntime.AudioPlaySound(string soundName, float volume = 1f, bool loop = false)`, `GmRuntime.AudioStopAll()`, `GmRuntime.GetSound(string soundName)`.
              * Draw & Text (inside `OnGUI()`): `GmRuntime.DrawSetColor(Color)`, `GmRuntime.DrawSetAlpha(float)`, `GmRuntime.DrawText(float screenX, float screenY, string? text)`.
@@ -53,6 +54,7 @@ public static class GmlPromptBuilder
              * GMS2 `y += -100;` (move UP 100px) -> Unity `y += 100f / Ppu;`
              * GMS2 `y += 100;` (move DOWN 100px) -> Unity `y += -100f / Ppu;`
              * GMS2 `x += 100;` (move RIGHT 100px) -> Unity `x += 100f / Ppu;`
+             * GMS2 `y = 448;` (ABSOLUTE Y assignment) -> Unity `y = GmRuntime.GmsYToUnityY(448f, Ppu);` (NEVER write `y = -448f / Ppu;`, which places the object off-screen below the camera)
              * GMS2 `instance_place(x + dx, y + dy, obj_wall)` -> Unity `PlaceMeeting<ObjWall>(x + (dx / Ppu), y - (dy / Ppu))`
            - When converting GMS2 `Key Press` / `Key Release` / `Keyboard` events, map Windows virtual key codes:
              * `37` -> `GmRuntime.VkLeft`, `38` -> `GmRuntime.VkUp`, `39` -> `GmRuntime.VkRight`, `40` -> `GmRuntime.VkDown`

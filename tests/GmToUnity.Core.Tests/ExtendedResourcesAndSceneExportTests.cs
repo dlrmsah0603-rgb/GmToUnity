@@ -219,7 +219,7 @@ public class ExtendedResourcesAndSceneExportTests
             Assert.Equal(1, exportResult.FontsCopied);
             Assert.Equal(1, exportResult.ShadersExported);
             Assert.Equal(1, exportResult.FallbackShadersGenerated);
-            Assert.Equal(5, exportResult.RuntimeFilesWritten);
+            Assert.Equal(6, exportResult.RuntimeFilesWritten);
             Assert.Equal(2, exportResult.EditorFilesWritten);
 
             Assert.True(File.Exists(Path.Combine(exportDir, "Sounds", "snd_jump", "snd_jump.wav")));

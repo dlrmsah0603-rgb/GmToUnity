@@ -88,4 +88,67 @@ public partial class MainWindow : Window
             vm.ExportUnityPackage(localPath);
         }
     }
+
+    private async void OnCopyLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var text = vm.Progress.GetLogsText();
+        if (string.IsNullOrEmpty(text))
+        {
+            vm.Progress.StatusMessage = "Log is empty.";
+            return;
+        }
+
+        if (Clipboard is not null)
+        {
+            await Clipboard.SetTextAsync(text);
+            vm.Progress.StatusMessage = $"Copied {vm.Progress.Logs.Count} log line(s) to clipboard.";
+        }
+    }
+
+    private async void OnExportLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        if (vm.Progress.Logs.Count == 0)
+        {
+            vm.Progress.StatusMessage = "Log is empty.";
+            return;
+        }
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Transpiler & Roslyn Log",
+            SuggestedFileName = $"gmtounity_log_{DateTime.Now:yyyyMMdd_HHmmss}.txt",
+            DefaultExtension = "txt",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Log / Text File")
+                {
+                    Patterns = ["*.txt", "*.log"]
+                }
+            ]
+        });
+
+        var localPath = file?.TryGetLocalPath();
+        if (!string.IsNullOrWhiteSpace(localPath))
+        {
+            try
+            {
+                vm.Progress.ExportLogsToFile(localPath);
+            }
+            catch (Exception ex)
+            {
+                vm.Progress.StatusMessage = $"Log export failed: {ex.Message}";
+                vm.Progress.AddLog($"[ERROR] Log export failed: {ex.Message}");
+            }
+        }
+    }
 }

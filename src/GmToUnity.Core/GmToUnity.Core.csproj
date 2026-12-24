@@ -18,6 +18,8 @@
                       LogicalName="GmToUnity.Core.Runtime.GmRuntime.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmAudioLibrary.cs"
                       LogicalName="GmToUnity.Core.Runtime.GmAudioLibrary.cs" />
+    <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmPrefabLibrary.cs"
+                      LogicalName="GmToUnity.Core.Runtime.GmPrefabLibrary.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmPathComponent.cs"
                       LogicalName="GmToUnity.Core.Runtime.GmPathComponent.cs" />
     <EmbeddedResource Include="..\..\unity-bridge\Runtime\GmAnimCurveAsset.cs"

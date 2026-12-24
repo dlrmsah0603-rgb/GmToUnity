@@ -23,7 +23,7 @@ public class UnityPackageExporterTests
             Assert.Equal(3, result.SpritesCopied); // spr_player (2 frames) + spr_wall (1 frame)
             Assert.Equal(4, result.ScriptsWritten); // scr_movement + obj_entity + obj_player + obj_wall
             Assert.Equal(4, result.StubScriptsGenerated);
-            Assert.Equal(5, result.RuntimeFilesWritten);
+            Assert.Equal(6, result.RuntimeFilesWritten);
             Assert.Equal(2, result.EditorFilesWritten);
 
             // Verify exported structure

@@ -779,6 +779,35 @@ namespace UnityEngine
         public static bool HasKey(string key) => false;
         public static void Save() { }
     }
+
+    public enum FullScreenMode
+    {
+        ExclusiveFullScreen = 0,
+        FullScreenWindow = 1,
+        MaximizedWindow = 2,
+        Windowed = 3
+    }
+
+    public struct Resolution
+    {
+        public int width { get; set; }
+        public int height { get; set; }
+        public int refreshRate { get; set; }
+    }
+
+    public static class Screen
+    {
+        public static int width => 1920;
+        public static int height => 1080;
+        public static bool fullScreen { get; set; }
+        public static FullScreenMode fullScreenMode { get; set; } = FullScreenMode.FullScreenWindow;
+        public static Resolution currentResolution => new() { width = 1920, height = 1080, refreshRate = 60 };
+        public static Resolution[] resolutions => Array.Empty<Resolution>();
+        public static void SetResolution(int width, int height, bool fullscreen) { }
+        public static void SetResolution(int width, int height, bool fullscreen, int preferredRefreshRate) { }
+        public static void SetResolution(int width, int height, FullScreenMode fullscreenMode) { }
+        public static void SetResolution(int width, int height, FullScreenMode fullscreenMode, int preferredRefreshRate) { }
+    }
 }
 
 namespace UnityEngine.Tilemaps

@@ -181,6 +181,18 @@ namespace GmToUnity.Runtime
             return Mathf.Sqrt((dx * dx) + (dy * dy));
         }
 
+        /// <summary>
+        /// Converts an absolute GMS2 Y-Down pixel coordinate into a Unity Y-Up world coordinate
+        /// relative to the current orthographic camera height (roomHeight - gmsY / ppu).
+        /// </summary>
+        public static float GmsYToUnityY(float gmsY, float pixelsPerUnit = 32f)
+        {
+            var ppu = pixelsPerUnit > 0f ? pixelsPerUnit : 32f;
+            var cam = Camera.main;
+            var roomHeightUnits = cam != null ? cam.orthographicSize * 2f : 24f;
+            return roomHeightUnits - (gmsY / ppu);
+        }
+
         public static float PointDirection(float x1, float y1, float x2, float y2)
         {
             var angle = Mathf.Atan2(y2 - y1, x2 - x1) * Mathf.Rad2Deg;
@@ -308,6 +320,38 @@ namespace GmToUnity.Runtime
         public static void ClearSounds()
         {
             SoundRegistry.Clear();
+        }
+
+        private static readonly Dictionary<string, GameObject> PrefabRegistry = new(StringComparer.OrdinalIgnoreCase);
+
+        public static void RegisterPrefab(string key, GameObject? prefab)
+        {
+            if (string.IsNullOrWhiteSpace(key) || prefab == null)
+            {
+                return;
+            }
+
+            PrefabRegistry[key] = prefab;
+        }
+
+        public static bool TryGetPrefab<T>(out GameObject? prefab) where T : Component
+        {
+            return PrefabRegistry.TryGetValue(typeof(T).Name, out prefab) && prefab != null;
+        }
+
+        public static GameObject? GetPrefab(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            return PrefabRegistry.TryGetValue(key, out var prefab) ? prefab : null;
+        }
+
+        public static void ClearPrefabs()
+        {
+            PrefabRegistry.Clear();
         }
 
         public static void AudioPlaySound(AudioSource? source, AudioClip? clip, float volume = 1f)

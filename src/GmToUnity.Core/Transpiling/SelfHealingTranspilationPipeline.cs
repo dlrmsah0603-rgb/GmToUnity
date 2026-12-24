@@ -522,6 +522,67 @@ public sealed class SelfHealingTranspilationPipeline
         return events;
     }
 
+    private static readonly TimeSpan[] TransientRetryDelays =
+    [
+        TimeSpan.FromSeconds(2),
+        TimeSpan.FromSeconds(5)
+    ];
+
+    private async Task<TranspileResult> CallTranspilerWithRetryAsync(
+        TranspileRequest request,
+        IProgress<TranspileProgressEvent>? progress,
+        int currentIndex,
+        int totalCount,
+        CancellationToken ct)
+    {
+        var maxRetries = TransientRetryDelays.Length;
+        TranspileResult lastResult = new(false, string.Empty, "LLM call did not execute.");
+
+        for (var retry = 0; retry <= maxRetries; retry++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            lastResult = await _transpiler.TranspileAsync(request, ct);
+            if (lastResult.Success || retry == maxRetries || !IsTransientLlmError(lastResult.ErrorMessage))
+            {
+                return lastResult;
+            }
+
+            var delay = TransientRetryDelays[retry];
+            progress?.Report(new TranspileProgressEvent(
+                request.ResourceName,
+                currentIndex,
+                totalCount,
+                "Retrying",
+                $"[{currentIndex}/{totalCount}] {request.ResourceName}: Transient LLM error, retrying in {delay.TotalSeconds:0}s ({retry + 1}/{maxRetries}) - {lastResult.ErrorMessage}"));
+
+            await Task.Delay(delay, ct);
+        }
+
+        return lastResult;
+    }
+
+    internal static bool IsTransientLlmError(string? errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(errorMessage))
+        {
+            return false;
+        }
+
+        return errorMessage.Contains("Timeout", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("HTTP 429", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("HTTP 500", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("HTTP 502", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("HTTP 503", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("HTTP 504", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("Too Many Requests", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("resource exhausted", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("temporarily unavailable", StringComparison.OrdinalIgnoreCase) ||
+               errorMessage.Contains("Service Unavailable", StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<PipelineTranspileResult> RunWithSelfHealingAsync(
         TranspileRequest baseRequest,
         string fileName,
@@ -591,7 +652,7 @@ public sealed class SelfHealingTranspilationPipeline
                 UserPrompt = userPrompt
             };
 
-            var llmResult = await _transpiler.TranspileAsync(request, ct);
+            var llmResult = await CallTranspilerWithRetryAsync(request, progress, currentIndex, totalCount, ct);
             if (!llmResult.Success)
             {
                 var failedValidation = new ValidationResult(
@@ -742,7 +803,7 @@ public sealed class SelfHealingTranspilationPipeline
                 UserPrompt = userPrompt
             };
 
-            var llmResult = await _transpiler.TranspileAsync(request, ct);
+            var llmResult = await CallTranspilerWithRetryAsync(request, progress, currentIndex, totalCount, ct);
             if (!llmResult.Success)
             {
                 var failedValidation = new ValidationResult(

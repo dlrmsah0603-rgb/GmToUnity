@@ -7,51 +7,51 @@
         Title="GmToUnity - GMS2 to Unity Hybrid AI Converter"
         Width="1400"
         Height="860"
-        MinWidth="980"
+        MinWidth="1060"
         MinHeight="640">
 
   <Grid RowDefinitions="Auto,Auto,*,160,Auto" Margin="10">
 
     <!-- Top Toolbar -->
-    <Border Grid.Row="0" Background="#1F242D" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+    <Border Grid.Row="0" Background="#1F242D" CornerRadius="6" Padding="8,7" Margin="0,0,0,8">
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
         <Button Grid.Column="0"
                 Content="Open .yyp..."
                 Click="OnOpenYypClick"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,0">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,6,0">
           <TextBlock Text="PPU:" VerticalAlignment="Center" Opacity="0.85" />
           <NumericUpDown Value="{Binding Settings.PixelsPerUnit, Mode=TwoWay}"
                          Minimum="1"
                          Maximum="512"
                          Increment="8"
                          FormatString="0.##"
-                         Width="120" />
+                         Width="104" />
         </StackPanel>
 
         <Button Grid.Column="2"
                 Content="Reload"
                 Command="{Binding ReloadProjectCommand}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="3"
                 Content="Export IR..."
                 Click="OnExportIrClick"
                 IsEnabled="{Binding HasProject}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="4"
                 Content="Export Unity Pkg..."
                 Click="OnExportUnityPackageClick"
                 IsEnabled="{Binding HasProject}"
-                Padding="10,6"
-                Margin="0,0,10,0" />
+                Padding="8,5"
+                Margin="0,0,8,0" />
 
-        <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,10,0">
+        <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,8,0">
           <TextBlock Text="{Binding ProjectName}"
                      FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis" />
@@ -64,33 +64,33 @@
         <Button Grid.Column="6"
                 Content="Validate C#"
                 Command="{Binding Progress.ValidateCurrentCSharpCommand}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="7"
                 Content="Transpile Selected"
                 Command="{Binding Progress.TranspileSelectedCommand}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="8"
                 Content="Transpile All"
                 Command="{Binding Progress.TranspileAllCommand}"
                 IsVisible="{Binding !Progress.IsTranspiling}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="8"
                 Content="Cancel"
                 Command="{Binding Progress.CancelTranspileCommand}"
                 IsVisible="{Binding Progress.IsTranspiling}"
-                Padding="10,6"
-                Margin="0,0,8,0" />
+                Padding="8,5"
+                Margin="0,0,6,0" />
 
         <Button Grid.Column="9"
                 Content="LLM Settings"
                 Command="{Binding Settings.ToggleSettingsCommand}"
-                Padding="10,6" />
+                Padding="8,5" />
       </Grid>
     </Border>
 
@@ -322,7 +322,25 @@
     <!-- Log Panel -->
     <Border Grid.Row="3" Background="#181C23" CornerRadius="6" Padding="8" Margin="0,0,0,6">
       <Grid RowDefinitions="Auto,*">
-        <TextBlock Grid.Row="0" Text="Transpiler &amp; Roslyn Log" FontWeight="SemiBold" FontSize="12" Opacity="0.85" Margin="0,0,0,4" />
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,4">
+          <TextBlock Grid.Column="0"
+                     Text="Transpiler &amp; Roslyn Log"
+                     FontWeight="SemiBold"
+                     FontSize="12"
+                     Opacity="0.85"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Content="Copy Log"
+                  Click="OnCopyLogClick"
+                  Padding="8,2"
+                  FontSize="11"
+                  Margin="0,0,6,0" />
+          <Button Grid.Column="2"
+                  Content="Export Log..."
+                  Click="OnExportLogClick"
+                  Padding="8,2"
+                  FontSize="11" />
+        </Grid>
         <ListBox Grid.Row="1"
                  ItemsSource="{Binding Progress.Logs}"
                  Background="#111419"
