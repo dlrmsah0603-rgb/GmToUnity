@@ -6,6 +6,20 @@
 
 ---
 
+## 주의사항 (API 비용 및 변환 한계)
+
+> **API 비용 경고**
+>
+> - 클라우드 LLM(Gemini 등)을 사용해 `Transpile All`을 실행하면 **리소스 개수 × (1 + `Max Repairs`)**만큼 API 호출이 발생할 수 있으며, 일시적 오류 재시도 및 타임아웃된 요청(서버에서 이미 생성한 출력/Thinking 토큰)도 과금될 수 있습니다.
+> - **비용 절감 권장:** 전체 배치는 저렴하고 빠른 모델(`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` 등) + `Max Repairs = 0~1`로 먼저 실행하거나, 로컬 **Ollama**(`OpenAI-Compatible`)를 사용해 테스트하는 것을 권장합니다. 복잡한 스크립트·실패 항목만 상위 모델로 `Transpile Selected` 재변환하세요.
+
+> **100% 자동 완성 보장 불가**
+>
+> - GmToUnity는 **완성된 Unity 게임을 한 번에 자동 생성하는 도구가 아니라**, 에셋·씬·프리팹·스크립트 뼈대를 빠르게 옮겨주는 **마이그레이션 보조 도구**입니다.
+> - 오브젝트별 독립 LLM 변환 특성상 다중 오브젝트 간 전역 변수명 불일치, `instance_change` 상태 유지, 복잡한 커스텀 게임 로직, 런타임 의미 버그 등은 Roslyn 정적 검증을 통과하더라도 **변환 후 Unity 프로젝트에서 직접 확인·수정이 필요합니다.**
+
+---
+
 ## 주요 기술 스택 및 아키텍처
 
 - **언어 / 런타임:** C# / `.NET 8.0`
@@ -47,19 +61,6 @@ GmToUnity/
 └── tests/
     └── GmToUnity.Core.Tests/    # xUnit 단위 테스트 (84개 테스트)
 ```
-
----
-
-## 구현 현황
-
-- [x] **Phase 1:** 솔루션 스캐폴딩, GMS2 `.yyp`/`.yy`/`.gml` 결정론적 파서, `ProjectIr`(Y-Down → Y-Up, PPU 기본값 `32`), CLI, Avalonia 기본 GUI
-- [x] **Phase 2:** `GmBehaviour`/`GmRuntime` 런타임 어댑터(오디오, `ds_list`/`ds_map`, `view_camera`, 이동/거리, `DrawText`, `AnimCurveChannelEvaluate`), Roslyn 정적 검증기, Gemini/OpenAI-호환 LLM 트랜스파일러, Self-Healing 재시도 루프, 증분 변환 캐시, Room/Instance Creation Code 트랜스파일, Desktop 설정 영속화
-- [x] **Phase 3:** `unity-bridge/Editor/` Unity 자동 임포터(스프라이트·다중 프레임 애니메이션·사운드·타일셋/타일맵·배경/에셋 레이어·패스·프리팹·씬·재임포트 병합 정책) 및 단일 출력 패키지 내보내기
-- [x] **Phase 4 (확장 리소스 고도화):**
-  - **Font:** `.ttf`/`.otf` 임포트(`TrueTypeFontImporter`) 및 TextMeshPro 설치 시 `TMP_FontAsset`(`_SDF.asset`) 자동 생성
-  - **Shader:** `ILlmTranspiler` 파이프라인 GLSL ES(`.vsh`/`.fsh`) → Unity ShaderLab/HLSL(`.shader`) 변환, `ShaderStructureValidator` 구조 검증 및 폴백 `.shader` 스텁 내보내기
-  - **AnimCurve:** `animcurves/*.yy` 파서/IR(Linear/Smooth/Bezier), `GmAnimCurveAsset`(`UnityEngine.AnimationCurve`) + `GmRuntime.AnimCurveChannelEvaluate` 런타임 API 및 `AnimCurves/*.asset` 자동 생성
-  - **Sequence:** `sequences/*.yy` 파서/IR(Position/Scale/Rotation/Alpha 키프레임, PPU·Y-Up 변환, 그룹 트랙) 및 `Sequences/*.anim` + `AnimatorController` 자동 생성
 
 ---
 
